@@ -8,22 +8,24 @@ import java.nio.file.Path;
 
 /** Every colour in the client, stored as 0xAARRGGBB and saved to the config folder. */
 public final class Theme {
-    public static final int ACCENT = 0, PANEL = 1, HEADER = 2, HOVER = 3, TRACK = 4, TEXT = 5, DIM = 6, TURTLE = 7;
-    public static final String[] NAMES = {"Accent", "Panel", "Header", "Hover", "Slider track", "Text", "Dim text", "Turtle glow"};
+    public static final int ACCENT = 0, PANEL = 1, HEADER = 2, HOVER = 3, TRACK = 4, TEXT = 5, DIM = 6, TURTLE = 7, TRAP = 8;
+    public static final String[] NAMES = {"Accent", "Panel", "Header", "Hover", "Slider track", "Text", "Dim text", "Turtle glow", "Trap ESP"};
     private static final int[] DEFAULTS = {
-            0xFF6C6CD4, 0xE61E1E22, 0xF2252529, 0xFF3A3A40, 0xFF343846, 0xFFF0F2F8, 0xFF8B90A0, 0xFF3DFF7A};
+            0xFF6C6CD4, 0xE61E1E22, 0xF2252529, 0xFF3A3A40, 0xFF343846, 0xFFF0F2F8, 0xFF8B90A0, 0xFF3DFF7A, 0xFFFFA020};
     private static final int[] COLOURS = DEFAULTS.clone();
 
     public static boolean hud = true;   // on-screen module list
 
     // Keybinds, -1 = none. Defaults: 5 and Left Ctrl
-    public static final int REAPER = 0, SPEAR = 1, CART = 2, PEARL = 3, HUD = 4, TURTLE_ESP = 5;
-    public static final int[] BINDS = {53, 341, -1, -1, -1, -1};
+    public static final int REAPER = 0, SPEAR = 1, CART = 2, PEARL = 3, HUD = 4, TURTLE_ESP = 5, LEVER = 6, TOTEM = 7, TRAP_ESP = 8;
+    public static final int[] BINDS = {53, 341, -1, -1, -1, -1, 92, -1, -1};
 
     public static String keyName(int module) {
         if (BINDS[module] < 0) return "none";
         return InputUtil.Type.KEYSYM.createFromCode(BINDS[module]).getLocalizedText().getString();
     }
+
+    public static int leverSlot = 5;    // LeverBind's hotbar slot, 1-9
 
     private Theme() {}
 
@@ -42,6 +44,7 @@ public final class Theme {
         for (int colour : COLOURS) out.append(Integer.toHexString(colour)).append('\n');
         out.append(hud).append('\n').append("binds=");
         for (int key : BINDS) out.append(key).append(',');
+        out.append("\nleverslot=").append(leverSlot);
         try {
             Files.writeString(file(), out.toString());
         } catch (Exception e) {
@@ -55,7 +58,9 @@ public final class Theme {
             int colour = 0;
             for (String raw : Files.readAllLines(file())) {
                 String line = raw.trim();
-                if (line.startsWith("binds=")) {
+                if (line.startsWith("leverslot=")) {
+                    leverSlot = Math.max(1, Math.min(9, Integer.parseInt(line.substring(10))));
+                } else if (line.startsWith("binds=")) {
                     String[] keys = line.substring(6).split(",");
                     for (int i = 0; i < Math.min(keys.length, BINDS.length); i++) BINDS[i] = Integer.parseInt(keys[i].trim());
                 } else if (line.equals("true") || line.equals("false")) {

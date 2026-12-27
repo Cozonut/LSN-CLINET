@@ -20,7 +20,11 @@ public class ClickGui extends Screen {
     private static final List<String> OPEN = new ArrayList<>();
     private static int selected = Theme.ACCENT;
 
-    private record Slider(String name, IntSupplier get, IntConsumer set, int min, int max) {}
+    private record Slider(String name, IntSupplier get, IntConsumer set, int min, int max, String unit) {
+        Slider(String name, IntSupplier get, IntConsumer set, int min, int max) {
+            this(name, get, set, min, max, "t");
+        }
+    }
     private record Module(String name, BooleanSupplier on, Runnable toggle, List<Slider> sliders, int bind) {}
     private record Category(String name, List<Module> modules) {}
     /** One clickable row, rebuilt every frame so clicks always match what is drawn. */
@@ -32,7 +36,7 @@ public class ClickGui extends Screen {
     private int dragging = -1, grabX, grabY;
     private int binding = -1;   // module waiting for a key
 
-    public ClickGui(ReaperMacros reaper, SpearSwap spear, AutoCartRefill cart) {
+    public ClickGui(ReaperMacros reaper, SpearSwap spear, AutoCartRefill cart, LeverBind lever, AutoInvTotem totem) {
         super(Text.literal("LSN CLIENT"));
         categories = List.of(
                 new Category("Combat", List.of(
@@ -40,13 +44,23 @@ public class ClickGui extends Screen {
                                 List.of(new Slider("Swap back", () -> reaper.swapBackTicks, v -> reaper.swapBackTicks = v, 1, 10)), Theme.REAPER),
                         new Module("Spear Swap", () -> spear.enabled, () -> spear.enabled = !spear.enabled,
                                 List.of(new Slider("Repeat", () -> spear.repeatTicks, v -> spear.repeatTicks = v, 5, 40),
-                                        new Slider("Swap back", () -> spear.swapBackTicks, v -> spear.swapBackTicks = v, 1, 10)), Theme.SPEAR))),
+                                        new Slider("Swap back", () -> spear.swapBackTicks, v -> spear.swapBackTicks = v, 1, 10)), Theme.SPEAR),
+                        new Module("Auto Inv Totem", () -> totem.enabled, () -> totem.enabled = !totem.enabled,
+                                List.of(new Slider("Delay", () -> totem.delayTicks, v -> totem.delayTicks = v, 0, 20),
+                                        new Slider("Hotbar slot", () -> totem.hotbarSlot, v -> totem.hotbarSlot = v, 0, 9, ""),
+                                        new Slider("Auto open", () -> totem.autoOpen, v -> totem.autoOpen = v, 0, 1, ""),
+                                        new Slider("Close delay", () -> totem.closeTicks, v -> totem.closeTicks = v, 0, 20)), Theme.TOTEM))),
                 new Category("Utility", List.of(
                         new Module("Auto Cart Refill", () -> cart.enabled, () -> cart.enabled = !cart.enabled,
-                                List.of(new Slider("Delay", () -> cart.delayTicks, v -> cart.delayTicks = v, 0, 10)), Theme.CART))),
+                                List.of(new Slider("Delay", () -> cart.delayTicks, v -> cart.delayTicks = v, 0, 10)), Theme.CART),
+                        new Module("LeverBind", () -> lever.enabled, () -> lever.enabled = !lever.enabled,
+                                List.of(new Slider("Hotbar slot", () -> Theme.leverSlot, v -> Theme.leverSlot = v, 1, 9, ""),
+                                        new Slider("Delay", () -> lever.delayTicks, v -> lever.delayTicks = v, 0, 20)), Theme.LEVER))),
                 new Category("Visual", List.of(
                         new Module("Pearl ESP", () -> PearlEsp.enabled, () -> PearlEsp.enabled = !PearlEsp.enabled, List.of(), Theme.PEARL),
                         new Module("Turtle ESP", () -> TurtleEsp.enabled, () -> TurtleEsp.enabled = !TurtleEsp.enabled, List.of(), Theme.TURTLE_ESP),
+                        new Module("Trap ESP", () -> TrapEsp.enabled, () -> TrapEsp.enabled = !TrapEsp.enabled,
+                                List.of(new Slider("Chunk range", () -> TrapEsp.chunkRange, v -> TrapEsp.chunkRange = v, 1, 8, "")), Theme.TRAP_ESP),
                         new Module("HUD", () -> Theme.hud, () -> Theme.hud = !Theme.hud, List.of(), Theme.HUD))));
     }
 
@@ -86,7 +100,7 @@ public class ClickGui extends Screen {
                 if (!open) continue;
 
                 for (Slider s : m.sliders()) {
-                    slider(context, x, y, SETTING, s.name(), s.get().getAsInt() + "t",
+                    slider(context, x, y, SETTING, s.name(), s.get().getAsInt() + s.unit(),
                             (s.get().getAsInt() - s.min()) / (double) (s.max() - s.min()),
                             part -> s.set().accept(s.min() + (int) Math.round(part * (s.max() - s.min()))));
                     y += SETTING;

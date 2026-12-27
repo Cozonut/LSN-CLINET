@@ -5,6 +5,9 @@ import dev.lsn.client.module.PearlEsp;
 import dev.lsn.client.module.ReaperMacros;
 import dev.lsn.client.module.SpearSwap;
 import dev.lsn.client.module.TurtleEsp;
+import dev.lsn.client.module.TrapEsp;
+import dev.lsn.client.module.LeverBind;
+import dev.lsn.client.module.AutoInvTotem;
 import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -19,8 +22,10 @@ import org.lwjgl.glfw.GLFW;
 public class LsnClient implements ClientModInitializer {
     private final ReaperMacros reaper = new ReaperMacros();
     private final AutoCartRefill cart = new AutoCartRefill();
+    private final LeverBind lever = new LeverBind();
+    private final AutoInvTotem totem = new AutoInvTotem();
     private final SpearSwap spear = new SpearSwap();
-    private final boolean[] wasDown = new boolean[6];
+    private final boolean[] wasDown = new boolean[9];
 
     @Override
     public void onInitializeClient() {
@@ -34,7 +39,7 @@ public class LsnClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (mc.player != null && mc.currentScreen == null
                     && InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT)) {
-                mc.setScreen(new ClickGui(reaper, spear, cart));
+                mc.setScreen(new ClickGui(reaper, spear, cart, lever, totem));
             }
         });
 
@@ -48,7 +53,13 @@ public class LsnClient implements ClientModInitializer {
                 new Hud.Line(() -> "Spear Swap [" + Theme.keyName(Theme.SPEAR) + "]", () -> spear.enabled),
                 new Hud.Line(() -> "Auto Cart Refill [" + Theme.keyName(Theme.CART) + "]", () -> cart.enabled),
                 new Hud.Line(() -> "Pearl ESP [" + Theme.keyName(Theme.PEARL) + "]", () -> PearlEsp.enabled),
-                new Hud.Line(() -> "Turtle ESP [" + Theme.keyName(Theme.TURTLE_ESP) + "]", () -> TurtleEsp.enabled)));
+                new Hud.Line(() -> "Turtle ESP [" + Theme.keyName(Theme.TURTLE_ESP) + "]", () -> TurtleEsp.enabled),
+                new Hud.Line(() -> "LeverBind [" + Theme.keyName(Theme.LEVER) + "]", () -> lever.enabled),
+                new Hud.Line(() -> "Auto Inv Totem [" + Theme.keyName(Theme.TOTEM) + "]", () -> totem.enabled),
+                new Hud.Line(() -> "Trap ESP [" + Theme.keyName(Theme.TRAP_ESP) + "]", () -> TrapEsp.enabled)));
+        ClientTickEvents.END_CLIENT_TICK.register(TrapEsp::onTick);
+        ClientTickEvents.END_CLIENT_TICK.register(lever::onTick);
+        ClientTickEvents.END_CLIENT_TICK.register(totem::onTick);
         ClientTickEvents.END_CLIENT_TICK.register(TurtleEsp::onTick);
         HudElementRegistry.addLast(Identifier.of("lsnclient", "hud"), (context, counter) -> hud.render(context));
 
@@ -63,7 +74,10 @@ public class LsnClient implements ClientModInitializer {
                 () -> cart.enabled = !cart.enabled,
                 () -> PearlEsp.enabled = !PearlEsp.enabled,
                 () -> Theme.hud = !Theme.hud,
-                () -> TurtleEsp.enabled = !TurtleEsp.enabled};
+                () -> TurtleEsp.enabled = !TurtleEsp.enabled,
+                null,   // LeverBind's key moves the levers
+                () -> totem.enabled = !totem.enabled,
+                () -> TrapEsp.enabled = !TrapEsp.enabled};
 
         for (int i = 0; i < toggles.length; i++) {
             int key = Theme.BINDS[i];
