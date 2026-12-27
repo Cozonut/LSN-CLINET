@@ -7,17 +7,14 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 import java.util.function.*;
 
 public class ClickGui extends Screen {
-    private static final int W = 120, HEADER = 20, ROW = 18, SETTING = 24, COLOUR_ROW = 14;
+    private static final int W = 420, H = 240, SIDE = 100;
 
-    // Static so the layout is remembered until the game closes
-    private static final int[][] POS = {{10, 40}, {135, 40}, {260, 40}, {385, 40}};
-    private static final boolean[] COLLAPSED = new boolean[4];
-    private static final List<String> OPEN = new ArrayList<>();
+    // Static so the window remembers where you left it
+    private static int offsetX, offsetY, page;
     private static int selected = Theme.ACCENT;
 
     private record Slider(String name, IntSupplier get, IntConsumer set, int min, int max, String unit) {
@@ -25,139 +22,190 @@ public class ClickGui extends Screen {
             this(name, get, set, min, max, "t");
         }
     }
-    private record Module(String name, BooleanSupplier on, Runnable toggle, List<Slider> sliders, int bind) {}
+    private record Module(String name, String info, BooleanSupplier on, Runnable toggle, List<Slider> sliders, int bind) {}
     private record Category(String name, List<Module> modules) {}
-    /** One clickable row, rebuilt every frame so clicks always match what is drawn. */
-    private record Hit(int x, int y, int h, IntConsumer click, Consumer<Double> drag) {}
+    /** A clickable area, rebuilt every frame so clicks match what is drawn. */
+    private record Hit(int x, int y, int w, int h, IntConsumer click, Consumer<Double> drag) {}
 
     private final List<Category> categories;
     private final List<Hit> hits = new ArrayList<>();
+    private final Map<String, Float> fade = new HashMap<>(), hover = new HashMap<>();
+    private Module settings;
     private Consumer<Double> sliding;
-    private int dragging = -1, grabX, grabY;
-    private int binding = -1;   // module waiting for a key
+    private boolean moving;
+    private int grabX, grabY, binding = -1;
+    private float step, open;
+    private long last = System.nanoTime();
 
     public ClickGui(ReaperMacros reaper, SpearSwap spear, AutoCartRefill cart, LeverBind lever, AutoInvTotem totem) {
         super(Text.literal("LSN CLIENT"));
         categories = List.of(
                 new Category("Combat", List.of(
-                        new Module("Reaper Macros", () -> reaper.enabled, () -> reaper.enabled = !reaper.enabled,
+                        new Module("Reaper Macros", "Swap to axe on hit", () -> reaper.enabled, () -> reaper.enabled = !reaper.enabled,
                                 List.of(new Slider("Swap back", () -> reaper.swapBackTicks, v -> reaper.swapBackTicks = v, 1, 10)), Theme.REAPER),
-                        new Module("Spear Swap", () -> spear.enabled, () -> spear.enabled = !spear.enabled,
+                        new Module("Spear Swap", "Lunge with a key", () -> spear.enabled, () -> spear.enabled = !spear.enabled,
                                 List.of(new Slider("Repeat", () -> spear.repeatTicks, v -> spear.repeatTicks = v, 5, 40),
                                         new Slider("Swap back", () -> spear.swapBackTicks, v -> spear.swapBackTicks = v, 1, 10)), Theme.SPEAR),
-                        new Module("Auto Inv Totem", () -> totem.enabled, () -> totem.enabled = !totem.enabled,
+                        new Module("Chain Counter", "Counts sword hits", () -> ChainCounter.enabled, () -> ChainCounter.enabled = !ChainCounter.enabled,
+                                List.of(new Slider("Size", () -> ChainCounter.size, v -> ChainCounter.size = v, 1, 5, "")), Theme.CHAIN_HUD),
+                        new Module("Auto Inv Totem", "Refills your totems", () -> totem.enabled, () -> totem.enabled = !totem.enabled,
                                 List.of(new Slider("Delay", () -> totem.delayTicks, v -> totem.delayTicks = v, 0, 20),
                                         new Slider("Hotbar slot", () -> totem.hotbarSlot, v -> totem.hotbarSlot = v, 0, 9, ""),
                                         new Slider("Auto open", () -> totem.autoOpen, v -> totem.autoOpen = v, 0, 1, ""),
                                         new Slider("Close delay", () -> totem.closeTicks, v -> totem.closeTicks = v, 0, 20)), Theme.TOTEM))),
                 new Category("Utility", List.of(
-                        new Module("Auto Cart Refill", () -> cart.enabled, () -> cart.enabled = !cart.enabled,
+                        new Module("Auto Cart Refill", "Restocks TNT carts", () -> cart.enabled, () -> cart.enabled = !cart.enabled,
                                 List.of(new Slider("Delay", () -> cart.delayTicks, v -> cart.delayTicks = v, 0, 10)), Theme.CART),
-                        new Module("LeverBind", () -> lever.enabled, () -> lever.enabled = !lever.enabled,
+                        new Module("LeverBind", "Levers to hotbar", () -> lever.enabled, () -> lever.enabled = !lever.enabled,
                                 List.of(new Slider("Hotbar slot", () -> Theme.leverSlot, v -> Theme.leverSlot = v, 1, 9, ""),
                                         new Slider("Delay", () -> lever.delayTicks, v -> lever.delayTicks = v, 0, 20)), Theme.LEVER))),
                 new Category("Visual", List.of(
-                        new Module("Pearl ESP", () -> PearlEsp.enabled, () -> PearlEsp.enabled = !PearlEsp.enabled, List.of(), Theme.PEARL),
-                        new Module("Turtle ESP", () -> TurtleEsp.enabled, () -> TurtleEsp.enabled = !TurtleEsp.enabled, List.of(), Theme.TURTLE_ESP),
-                        new Module("Trap ESP", () -> TrapEsp.enabled, () -> TrapEsp.enabled = !TrapEsp.enabled,
+                        new Module("Pearl ESP", "Outlines pearls", () -> PearlEsp.enabled, () -> PearlEsp.enabled = !PearlEsp.enabled, List.of(), Theme.PEARL),
+                        new Module("Turtle ESP", "Marks Turtle Master", () -> TurtleEsp.enabled, () -> TurtleEsp.enabled = !TurtleEsp.enabled, List.of(), Theme.TURTLE_ESP),
+                        new Module("Trap ESP", "Shows trap items", () -> TrapEsp.enabled, () -> TrapEsp.enabled = !TrapEsp.enabled,
                                 List.of(new Slider("Chunk range", () -> TrapEsp.chunkRange, v -> TrapEsp.chunkRange = v, 1, 8, "")), Theme.TRAP_ESP),
-                        new Module("HUD", () -> Theme.hud, () -> Theme.hud = !Theme.hud, List.of(), Theme.HUD))));
+                        new Module("Nametags", "Gear and health", () -> Nametags.enabled, () -> Nametags.enabled = !Nametags.enabled,
+                                List.of(new Slider("Range", () -> Nametags.range, v -> Nametags.range = v, 16, 128, "m")), Theme.NAMETAGS),
+                        new Module("HUD", "On-screen list", () -> Theme.hud, () -> Theme.hud = !Theme.hud, List.of(), Theme.HUD))));
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
         hits.clear();
-        context.drawTextWithShadow(textRenderer, "Left click: toggle   Right click: settings", 10, height - 14, Theme.get(Theme.DIM));
+        long now = System.nanoTime();
+        step = 1 - (float) Math.exp(-14 * Math.min(0.1f, (now - last) / 1e9f));
+        last = now;
+        open += (1 - open) * step;
 
-        for (int c = 0; c < 4; c++) {
-            int id = c, x = POS[c][0], y = POS[c][1];
-            row(context, mouseX, mouseY, x, y, HEADER, Theme.HEADER,
-                    c < 3 ? categories.get(c).name() : "Colours", COLLAPSED[c] ? "^" : "v");
-            hits.add(new Hit(x, y, HEADER, button -> {
-                if (button == 1) {
-                    COLLAPSED[id] = !COLLAPSED[id];
-                } else {
-                    dragging = id;
-                }
+        // The window eases up into place when opened
+        int x = (width - W) / 2 + offsetX, y = (height - H) / 2 + offsetY + Math.round((1 - open) * 14);
+        int accent = Theme.get(Theme.ACCENT), text = Theme.get(Theme.TEXT), dim = Theme.get(Theme.DIM);
+
+        Draw.glow(context, x, y, W, H, 12, accent, 1);
+        Draw.round(context, x, y, W, H, 12, Theme.get(Theme.PANEL));
+
+        Draw.text(context, "LSN CLIENT", x + 14, y + 16, text);
+        hits.add(new Hit(x, y, SIDE, 34, button -> moving = true, null));
+        for (int i = 0; i <= categories.size(); i++) {
+            int id = i, ty = y + 42 + i * 26;
+            String name = i < categories.size() ? categories.get(i).name() : "Colours";
+            float on = ease(fade, "tab" + i, page == i);
+            float over = ease(hover, "tab" + i, inside(mouseX, mouseY, x + 8, ty, SIDE - 14, 22));
+            Draw.glow(context, x + 8, ty, SIDE - 14, 22, 7, accent, on);
+            Draw.round(context, x + 8, ty, SIDE - 14, 22, 7,
+                    Draw.blend(Draw.alpha(Theme.get(Theme.HOVER), over), accent, on));
+            Draw.text(context, name, x + 18, ty + 7, Draw.blend(dim, text, Math.max(on, over)));
+            hits.add(new Hit(x + 8, ty, SIDE - 14, 22, button -> {
+                page = id;
+                settings = null;
+                binding = -1;
             }, null));
-            if (COLLAPSED[c]) continue;
-            y += HEADER;
+        }
 
-            if (c == 3) {
-                colours(context, mouseX, mouseY, x, y);
-                continue;
-            }
-            for (Module m : categories.get(c).modules()) {
-                boolean open = OPEN.contains(m.name());
-                row(context, mouseX, mouseY, x, y, ROW, m.on().getAsBoolean() ? Theme.ACCENT : Theme.PANEL,
-                        m.name(), open ? "v" : "^");
-                hits.add(new Hit(x, y, ROW, button -> {
+        int cx = x + SIDE + 6, cw = W - SIDE - 16;
+        Draw.round(context, cx, y + 10, cw, 26, 8, Theme.get(Theme.HEADER));
+        String title = settings != null ? settings.name() : page < categories.size() ? categories.get(page).name() : "Colours";
+        String info = settings != null ? settings.info() : "";
+
+        if (page == categories.size()) {
+            colours(context, cx, y + 44, cw);
+        } else if (settings != null) {
+            settingsPage(context, mouseX, mouseY, cx, y + 44, cw);
+            Draw.text(context, "Back", cx + cw - 30, y + 19, accent);
+            hits.add(new Hit(cx + cw - 40, y + 10, 40, 26, button -> {
+                settings = null;
+                binding = -1;
+            }, null));
+        } else {
+            List<Module> modules = categories.get(page).modules();
+            int card = (cw - 8) / 2;
+            for (int i = 0; i < modules.size(); i++) {
+                Module m = modules.get(i);
+                int mx = cx + (i % 2) * (card + 8), my = y + 44 + (i / 2) * 46;
+                boolean over = inside(mouseX, mouseY, mx, my, card, 40);
+                if (over) info = m.info() + "  (right click: settings)";
+                float on = ease(fade, m.name(), m.on().getAsBoolean());
+                float lift = ease(hover, m.name(), over);
+                Draw.glow(context, mx, my, card, 40, 9, accent, on);
+                int base = Draw.blend(Theme.get(Theme.HEADER), Theme.get(Theme.HOVER), lift);
+                Draw.round(context, mx, my, card, 40, 9, Draw.blend(base, accent, on));
+                Draw.text(context, m.name(), mx + 10, my + 9, text);
+                Draw.text(context, m.info(), mx + 10, my + 24, Draw.blend(dim, text, on));
+                hits.add(new Hit(mx, my, card, 40, button -> {
                     if (button == 0) m.toggle().run();
-                    else if (!OPEN.remove(m.name())) OPEN.add(m.name());
+                    else if (button == 1) settings = m;
                 }, null));
-                y += ROW;
-                if (!open) continue;
-
-                for (Slider s : m.sliders()) {
-                    slider(context, x, y, SETTING, s.name(), s.get().getAsInt() + s.unit(),
-                            (s.get().getAsInt() - s.min()) / (double) (s.max() - s.min()),
-                            part -> s.set().accept(s.min() + (int) Math.round(part * (s.max() - s.min()))));
-                    y += SETTING;
-                }
-                String key = binding == m.bind() ? "press..." : Theme.keyName(m.bind());
-                row(context, mouseX, mouseY, x, y, ROW, Theme.PANEL, "Key: " + key, "");
-                hits.add(new Hit(x, y, ROW, button -> binding = m.bind(), null));
-                y += ROW;
             }
+        }
+        Draw.text(context, title, cx + 10, y + 19, text);
+        if (!info.isEmpty() && settings == null) Draw.text(context, info, cx + 20 + Draw.width(title), y + 19, dim);
+    }
+
+    private float ease(Map<String, Float> map, String key, boolean target) {
+        float value = map.getOrDefault(key, 0f);
+        value += ((target ? 1 : 0) - value) * step;
+        map.put(key, value);
+        return value;
+    }
+
+    private void settingsPage(DrawContext context, int mouseX, int mouseY, int x, int y, int w) {
+        for (Slider s : settings.sliders()) {
+            slider(context, x, y, w, s.name(), s.get().getAsInt() + s.unit(),
+                    (s.get().getAsInt() - s.min()) / (double) (s.max() - s.min()),
+                    part -> s.set().accept(s.min() + (int) Math.round(part * (s.max() - s.min()))));
+            y += 34;
+        }
+        int bind = settings.bind();
+        Draw.round(context, x, y, w, 26, 8, Theme.get(inside(mouseX, mouseY, x, y, w, 26) ? Theme.HOVER : Theme.HEADER));
+        Draw.text(context, "Key: " + (binding == bind ? "press..." : Theme.keyName(bind)), x + 10, y + 9, Theme.get(Theme.TEXT));
+        hits.add(new Hit(x, y, w, 26, button -> binding = bind, null));
+        if (bind == Theme.CHAIN_HUD) {
+            int by = y + 32;
+            Draw.round(context, x, by, w, 26, 8, Theme.get(inside(mouseX, mouseY, x, by, w, 26) ? Theme.HOVER : Theme.HEADER));
+            Draw.text(context, "Move on screen", x + 10, by + 9, Theme.get(Theme.TEXT));
+            hits.add(new Hit(x, by, w, 26, button -> client.setScreen(new ChainMoveScreen(this)), null));
         }
     }
 
-    private void colours(DrawContext context, int mx, int my, int x, int y) {
+    private void colours(DrawContext context, int x, int y, int w) {
         for (int i = 0; i <= Theme.NAMES.length; i++) {
-            int id = i;
+            int id = i, ry = y + i * 16;
             boolean reset = i == Theme.NAMES.length;
-            row(context, mx, my, x, y, COLOUR_ROW, Theme.PANEL, reset ? "Reset all" : Theme.NAMES[i], "");
-            if (!reset) context.fill(x + W - 16, y + 2, x + W - 6, y + 12, Theme.get(i));
-            hits.add(new Hit(x, y, COLOUR_ROW, button -> {
+            if (i == selected) Draw.round(context, x, ry, 130, 15, 6, Theme.get(Theme.HOVER));
+            Draw.text(context, reset ? "Reset all" : Theme.NAMES[i], x + 8, ry + 4, Theme.get(Theme.TEXT));
+            if (!reset) Draw.round(context, x + 112, ry + 2, 11, 11, 5, Theme.get(i) | 0xFF000000);
+            hits.add(new Hit(x, ry, 130, 15, button -> {
                 if (reset) Theme.reset();
                 else selected = id;
             }, null));
-            y += COLOUR_ROW;
         }
-        String[] names = {"R", "G", "B", "A"};
+        String[] names = {"Red", "Green", "Blue", "Opacity"};
         int[] shifts = {16, 8, 0, 24};
         for (int c = 0; c < 4; c++) {
             int shift = shifts[c], min = c == 3 ? 40 : 0;
             int value = (Theme.get(selected) >>> shift) & 255;
-            slider(context, x, y, COLOUR_ROW + 6, names[c] + " " + Theme.NAMES[selected], "" + value, value / 255.0, part -> {
+            slider(context, x + 138, y + c * 34, w - 138, names[c], "" + value, value / 255.0, part -> {
                 int v = Math.max(min, (int) Math.round(part * 255));
                 Theme.set(selected, (Theme.get(selected) & ~(255 << shift)) | (v << shift));
             });
-            y += COLOUR_ROW + 6;
         }
     }
 
-    private void row(DrawContext context, int mx, int my, int x, int y, int h, int fill, String text, String mark) {
-        if (fill == Theme.PANEL && inside(mx, my, x, y, h)) fill = Theme.HOVER;
-        context.fill(x, y, x + W, y + h, Theme.get(fill));
-        context.drawTextWithShadow(textRenderer, text, x + 6, y + (h - 8) / 2, Theme.get(Theme.TEXT));
-        context.drawTextWithShadow(textRenderer, mark, x + W - 12, y + (h - 8) / 2, Theme.get(Theme.TEXT));
+    private void slider(DrawContext context, int x, int y, int w, String name, String value, double part, Consumer<Double> set) {
+        int track = w - 20, filled = (int) (part * track);
+        Draw.round(context, x, y, w, 30, 8, Theme.get(Theme.HEADER));
+        Draw.text(context, name, x + 10, y + 7, Theme.get(Theme.TEXT));
+        Draw.text(context, value, x + w - 10 - Draw.width(value), y + 7, Theme.get(Theme.DIM));
+        Draw.round(context, x + 10, y + 20, track, 4, 2, Theme.get(Theme.TRACK));
+        Draw.round(context, x + 10, y + 20, Math.max(4, filled), 4, 2, Theme.get(Theme.ACCENT));
+        Draw.glow(context, x + 6 + filled, y + 18, 8, 8, 4, Theme.get(Theme.ACCENT), 1);
+        Draw.round(context, x + 6 + filled, y + 18, 8, 8, 4, Theme.get(Theme.TEXT));
+        hits.add(new Hit(x, y, w, 30, null, mouseX -> set.accept(Math.max(0, Math.min(1, (mouseX - x - 10) / track)))));
     }
 
-    private void slider(DrawContext context, int x, int y, int h, String name, String value, double part, Consumer<Double> set) {
-        int filled = (int) (part * (W - 12));
-        context.fill(x, y, x + W, y + h, Theme.get(Theme.PANEL));
-        context.drawTextWithShadow(textRenderer, name, x + 6, y + 3, Theme.get(Theme.TEXT));
-        context.drawTextWithShadow(textRenderer, value, x + W - 6 - textRenderer.getWidth(value), y + 3, Theme.get(Theme.DIM));
-        context.fill(x + 6, y + h - 5, x + W - 6, y + h - 3, Theme.get(Theme.TRACK));
-        context.fill(x + 6, y + h - 5, x + 6 + filled, y + h - 3, Theme.get(Theme.ACCENT));
-        context.fill(x + 4 + filled, y + h - 7, x + 8 + filled, y + h - 1, Theme.get(Theme.TEXT));
-        hits.add(new Hit(x, y, h, null, mouseX -> set.accept(Math.max(0, Math.min(1, (mouseX - x - 6) / (W - 12))))));
-    }
-
-    private static boolean inside(double mx, double my, int x, int y, int h) {
-        return mx >= x && mx < x + W && my >= y && my < y + h;
+    private static boolean inside(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
     @Override
@@ -165,9 +213,9 @@ public class ClickGui extends Screen {
         double mx = click.x(), my = click.y();
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit hit = hits.get(i);
-            if (!inside(mx, my, hit.x(), hit.y(), hit.h())) continue;
-            grabX = (int) mx - hit.x();
-            grabY = (int) my - hit.y();
+            if (!inside(mx, my, hit.x(), hit.y(), hit.w(), hit.h())) continue;
+            grabX = (int) mx - offsetX;
+            grabY = (int) my - offsetY;
             if (hit.drag() != null) {
                 sliding = hit.drag();
                 sliding.accept(mx);
@@ -180,10 +228,10 @@ public class ClickGui extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
-        if (dragging >= 0) {
-            POS[dragging][0] = (int) click.x() - grabX;
-            POS[dragging][1] = (int) click.y() - grabY;
+    public boolean mouseDragged(Click click, double dx, double dy) {
+        if (moving) {
+            offsetX = (int) click.x() - grabX;
+            offsetY = (int) click.y() - grabY;
         } else if (sliding != null) {
             sliding.accept(click.x());
         }
@@ -192,7 +240,7 @@ public class ClickGui extends Screen {
 
     @Override
     public boolean mouseReleased(Click click) {
-        dragging = -1;
+        moving = false;
         sliding = null;
         return super.mouseReleased(click);
     }
