@@ -15,6 +15,9 @@ import dev.lsn.client.module.LeverBind;
 import dev.lsn.client.module.AutoInvTotem;
 import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.minecraft.client.render.entity.PlayerEntityRenderer;
+import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -30,7 +33,7 @@ public class LsnClient implements ClientModInitializer {
     private final LeverBind lever = new LeverBind();
     private final AutoInvTotem totem = new AutoInvTotem();
     private final SpearSwap spear = new SpearSwap();
-    private final boolean[] wasDown = new boolean[25];
+    private final boolean[] wasDown = new boolean[32];
 
     @Override
     public void onInitializeClient() {
@@ -56,6 +59,8 @@ public class LsnClient implements ClientModInitializer {
                     && player.getMainHandStack().isIn(ItemTags.SWORDS)) {
                 ChainCounter.hit();   // checked before Reaper Macros swaps your slot
             }
+            // Runs first: if it swaps to the axe, Reaper Macros sees you're holding one
+            ShieldBreaker.onAttack(MinecraftClient.getInstance(), player, entity);
             reaper.onAttack(MinecraftClient.getInstance(), player);
             return ActionResult.PASS;
         });
@@ -81,7 +86,19 @@ public class LsnClient implements ClientModInitializer {
                 new Hud.Line(() -> "Aim Optimiser [" + Theme.keyName(Theme.AIM) + "]", () -> AimOptimiser.enabled),
                 new Hud.Line(() -> "Ping [" + Theme.keyName(Theme.PING) + "]", () -> Team.ping),
                 new Hud.Line(() -> "Team Tracker", () -> Team.tracker),
-                new Hud.Line(() -> "No Friend Damage", () -> Friends.noDamage)));
+                new Hud.Line(() -> "No Friend Damage", () -> Friends.noDamage),
+                new Hud.Line(() -> "Tracers", () -> Tracers.enabled),
+                new Hud.Line(() -> "Bandana", () -> Headband.enabled),
+                new Hud.Line(() -> "Shield Breaker", () -> ShieldBreaker.enabled)));
+        HudElementRegistry.addLast(Identifier.of("lsnclient", "tracers"),
+                (context, counter) -> Tracers.render(context, counter.getTickProgress(true)));
+        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> {
+            if (renderer instanceof PlayerEntityRenderer) {
+                ((LivingEntityFeatureRendererRegistrationCallback.RegistrationHelper) helper)
+                        .register(new CosmeticsFeature((FeatureRendererContext) renderer));
+            }
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(ShieldBreaker::onTick);
         ClientTickEvents.END_CLIENT_TICK.register(Team::onTick);
         HudElementRegistry.addLast(Identifier.of("lsnclient", "team"), (context, counter) -> Team.render(context));
         HudElementRegistry.addLast(Identifier.of("lsnclient", "widgets"), (context, counter) -> Widgets.render(context));
@@ -133,7 +150,14 @@ public class LsnClient implements ClientModInitializer {
                 () -> Widgets.enabled[2] = !Widgets.enabled[2],
                 () -> Team.makePing(mc),
                 () -> Team.tracker = !Team.tracker,
-                () -> Friends.noDamage = !Friends.noDamage};
+                () -> Friends.noDamage = !Friends.noDamage,
+                () -> Tracers.enabled = !Tracers.enabled,
+                () -> Headband.enabled = !Headband.enabled,
+                () -> Cosmetics.hatOn = !Cosmetics.hatOn,
+                () -> Cosmetics.wingsOn = !Cosmetics.wingsOn,
+                () -> Cosmetics.petOn = !Cosmetics.petOn,
+                Cosmetics::playEmote,
+                () -> ShieldBreaker.enabled = !ShieldBreaker.enabled};
 
         for (int i = 0; i < toggles.length; i++) {
             int key = Theme.BINDS[i];

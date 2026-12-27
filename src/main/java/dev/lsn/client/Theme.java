@@ -13,17 +13,17 @@ import java.nio.file.Path;
 
 /** Every colour in the client, stored as 0xAARRGGBB and saved to the config folder. */
 public final class Theme {
-    public static final int ACCENT = 0, PANEL = 1, HEADER = 2, HOVER = 3, TRACK = 4, TEXT = 5, DIM = 6, TURTLE = 7, TRAP = 8, CHAIN = 9, PEARL_GLOW = 10, SHARD = 11, WIDGET = 12;
-    public static final String[] NAMES = {"Accent", "Window", "Cards", "Hover", "Slider track", "Text", "Dim text", "Turtle glow", "Trap ESP", "Chain number", "Pearl glow", "Shard bar", "Widget colour"};
+    public static final int ACCENT = 0, PANEL = 1, HEADER = 2, HOVER = 3, TRACK = 4, TEXT = 5, DIM = 6, TURTLE = 7, TRAP = 8, CHAIN = 9, PEARL_GLOW = 10, SHARD = 11, WIDGET = 12, TRACER = 13, RIM = 14;
+    public static final String[] NAMES = {"Accent", "Window", "Cards", "Hover", "Slider track", "Text", "Dim text", "Turtle glow", "Trap ESP", "Chain number", "Pearl glow", "Shard bar", "Widget colour", "Tracers", "Bubble rim"};
     private static final int[] DEFAULTS = {
-            0xFF9B45FF, 0xF0121015, 0xFF1D1B22, 0xFF2A2732, 0xFF343846, 0xFFF0F2F8, 0xFF8B90A0, 0xFF3DFF7A, 0xFFFFA020, 0xFF000000, 0xFF9B45FF, 0xFFFF8833, 0xFF9B45FF};
+            0xFFE5383B, 0xF2150C0F, 0xFF22161A, 0xFF302025, 0xFF343846, 0xFFF0F2F8, 0xFF8B90A0, 0xFF3DFF7A, 0xFFFFA020, 0xFF000000, 0xFF9B45FF, 0xFFFF8833, 0xFF9B45FF, 0xC0FFFFFF, 0xFF4A3238};
     private static final int[] COLOURS = DEFAULTS.clone();
 
     public static boolean hud = true;   // on-screen module list
 
     // Keybinds, -1 = none. Defaults: 5 and Left Ctrl
-    public static final int REAPER = 0, SPEAR = 1, CART = 2, PEARL = 3, HUD = 4, TURTLE_ESP = 5, LEVER = 6, TOTEM = 7, TRAP_ESP = 8, NAMETAGS = 9, CHAIN_HUD = 10, NAME_PROTECT = 11, CAPE = 12, CANNON = 13, SHARD_INFO = 14, SCORE = 15, FREECAM = 16, ANTIDROP = 17, AIM = 18, FPS = 19, SPOTIFY = 20, DIRECTION = 21, PING = 22, TRACKER = 23, NOFRIEND = 24;
-    public static final int[] BINDS = {53, 341, -1, -1, -1, -1, 92, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -102, -1, -1};
+    public static final int REAPER = 0, SPEAR = 1, CART = 2, PEARL = 3, HUD = 4, TURTLE_ESP = 5, LEVER = 6, TOTEM = 7, TRAP_ESP = 8, NAMETAGS = 9, CHAIN_HUD = 10, NAME_PROTECT = 11, CAPE = 12, CANNON = 13, SHARD_INFO = 14, SCORE = 15, FREECAM = 16, ANTIDROP = 17, AIM = 18, FPS = 19, SPOTIFY = 20, DIRECTION = 21, PING = 22, TRACKER = 23, NOFRIEND = 24, TRACERS = 25, HEADBAND = 26, HAT = 27, WINGS = 28, PET = 29, EMOTE = 30, SHIELD = 31;
+    public static final int[] BINDS = {53, 341, -1, -1, -1, -1, 92, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -102, -1, -1, -1, -1, -1, -1, -1, 89, -1};
 
     // Negative codes of -100 and below are mouse buttons
     public static boolean down(int code) {
@@ -71,6 +71,13 @@ public final class Theme {
         out.append(Team.pingSeconds).append(',').append(Team.trackFrom).append(',').append(Friends.noDamage ? 1 : 0);
         out.append("\nfriends=").append(String.join(",", Friends.names));
         out.append("\nteamurl=").append(Team.url).append("\nteamcode=").append(Team.code);
+        out.append("\ncos=").append(Headband.country).append(',').append(Headband.enabled ? 1 : 0).append(',').append(Tracers.range);
+        out.append("\ncos2=").append(Cosmetics.cape).append(',').append(Cape.enabled ? 1 : 0).append(',')
+                .append(Cosmetics.hat).append(',').append(Cosmetics.hatOn ? 1 : 0).append(',')
+                .append(Cosmetics.wings).append(',').append(Cosmetics.wingsOn ? 1 : 0).append(',')
+                .append(Cosmetics.pet).append(',').append(Cosmetics.petOn ? 1 : 0).append(',')
+                .append(Cosmetics.emote).append(',').append(Cosmetics.emoteOn ? 1 : 0);
+        out.append("\nui=").append(Christmas.enabled ? 1 : 0).append(',').append(Sounds.enabled ? 1 : 0);
         try {
             Files.writeString(file(), out.toString());
         } catch (Exception e) {
@@ -84,7 +91,28 @@ public final class Theme {
             int colour = 0, friend = 0;
             for (String raw : Files.readAllLines(file())) {
                 String line = raw.trim();
-                if (line.startsWith("widgets=")) {
+                if (line.startsWith("ui=")) {
+                    String[] n = line.substring(3).split(",");
+                    Christmas.enabled = n[0].equals("1");
+                    Sounds.enabled = n[1].equals("1");
+                } else if (line.startsWith("cos2=")) {
+                    String[] n = line.substring(5).split(",");
+                    Cosmetics.cape = Integer.parseInt(n[0]);
+                    Cape.enabled = n[1].equals("1");
+                    Cosmetics.hat = Integer.parseInt(n[2]);
+                    Cosmetics.hatOn = n[3].equals("1");
+                    Cosmetics.wings = Integer.parseInt(n[4]);
+                    Cosmetics.wingsOn = n[5].equals("1");
+                    Cosmetics.pet = Integer.parseInt(n[6]);
+                    Cosmetics.petOn = n[7].equals("1");
+                    Cosmetics.emote = Integer.parseInt(n[8]);
+                    Cosmetics.emoteOn = n[9].equals("1");
+                } else if (line.startsWith("cos=")) {
+                    String[] n = line.substring(4).split(",");
+                    Headband.country = Math.max(0, Math.min(Headband.COUNTRIES.length - 1, Integer.parseInt(n[0])));
+                    Headband.enabled = n[1].equals("1");
+                    Tracers.range = Integer.parseInt(n[2]);
+                } else if (line.startsWith("widgets=")) {
                     String[] n = line.substring(8).split(",");
                     for (int i = 0; i < 6; i++) Widgets.pos[i / 2][i % 2] = Integer.parseInt(n[i]);
                     Team.pingSeconds = Integer.parseInt(n[6]);

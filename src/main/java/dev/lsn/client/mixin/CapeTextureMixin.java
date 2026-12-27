@@ -19,7 +19,7 @@ public class CapeTextureMixin {
         if (!Cape.enabled || mc.player == null || mc.getNetworkHandler() == null
                 || mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid()) != (Object) this) return;
         SkinTextures skin = cir.getReturnValue();
-        var cape = new AssetInfo.TextureAssetInfo(Identifier.of("lsnclient", "lsn/cape"));
+        var cape = new AssetInfo.TextureAssetInfo(Identifier.of("lsnclient", "lsn/cape" + dev.lsn.client.module.Cosmetics.cape));
         cir.setReturnValue(new SkinTextures(skin.body(), cape, skin.elytra(), skin.model(), skin.secure()));
     }
 }

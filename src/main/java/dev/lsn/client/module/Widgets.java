@@ -37,7 +37,7 @@ public final class Widgets {
         // Stay on screen whatever the window size
         int x = Math.max(0, Math.min(pos[id][0], context.getScaledWindowWidth() - width[id]));
         int y = Math.max(0, Math.min(pos[id][1], context.getScaledWindowHeight() - 18));
-        Draw.round(context, x, y, width[id], 18, 7, Theme.get(Theme.PANEL));
+        Draw.bubble(context, x, y, width[id], 18, 8, Theme.get(Theme.PANEL));
         Draw.round(context, x + 4, y + 4, 3, 10, 1, Theme.get(Theme.WIDGET));
         Draw.text(context, text, x + 11, y + 5, Theme.get(Theme.WIDGET));
     }

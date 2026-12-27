@@ -13,6 +13,7 @@ public class Hud {
     private final List<Line> lines;
     private final float[] slide, glow;
     private long last = System.nanoTime();
+    private boolean[] before;
 
     public Hud(List<Line> lines) {
         this.lines = lines;
@@ -20,7 +21,19 @@ public class Hud {
         glow = new float[lines.size()];
     }
 
+    // A sound whenever a module turns on or off, however it was done
+    private void sounds() {
+        boolean first = before == null;
+        if (first) before = new boolean[lines.size()];
+        for (int i = 0; i < lines.size(); i++) {
+            boolean on = lines.get(i).on().getAsBoolean();
+            if (!first && on != before[i]) dev.lsn.client.module.Sounds.chime(on ? 1.6f : 0.9f);
+            before[i] = on;
+        }
+    }
+
     public void render(DrawContext context) {
+        sounds();
         long now = System.nanoTime();
         float seconds = Math.min(0.1f, (now - last) / 1e9f);
         last = now;
@@ -40,7 +53,15 @@ public class Hud {
             int y = 4 + Math.round(row * 13);
             row += i < 0 ? 1 : shown;
             float lit = i < 0 ? 1 : glow[i];
-            Draw.round(context, x, y, Draw.width(text) + 12, 12, 6, Theme.get(Theme.PANEL));
+            if (i < 0) {   // status bar: client, ping and name
+                var mc = net.minecraft.client.MinecraftClient.getInstance();
+                var entry = mc.player == null || mc.getNetworkHandler() == null ? null
+                        : mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+                text = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+                        + "  •  LSN Client  •  " + (entry == null ? 0 : entry.getLatency()) + "ms  •  "
+                        + mc.getSession().getUsername();
+            }
+            Draw.bubble(context, x, y, Draw.width(text) + 12, 12, 6, Theme.get(Theme.PANEL));
             Draw.text(context, text, x + 6, y + 3,
                     i < 0 ? Theme.get(Theme.TEXT) : Draw.blend(Theme.get(Theme.DIM), Theme.get(Theme.ACCENT), lit));
         }

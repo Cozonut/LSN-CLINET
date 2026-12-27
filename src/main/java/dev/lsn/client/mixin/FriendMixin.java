@@ -15,6 +15,10 @@ public class FriendMixin {
     private void lsn$spareFriends(CallbackInfoReturnable<Boolean> cir) {
         MinecraftClient mc = (MinecraftClient) (Object) this;
         if (!Friends.noDamage || mc.player == null || mc.world == null) return;
+        if (Friends.is(mc.targetedEntity)) {
+            cir.setReturnValue(false);
+            return;
+        }
         Vec3d eye = mc.player.getEyePos();
         Vec3d end = eye.add(mc.player.getRotationVec(1).multiply(5));
         for (var other : mc.world.getPlayers()) {

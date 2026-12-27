@@ -19,6 +19,10 @@ public class WidgetMoveScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Draw.text(context, "Drag the boxes. Esc when done.", 10, 10, Theme.get(Theme.TEXT));
+        if (held >= 0) {   // guide lines when snapped to the middle
+            if (Widgets.pos[held][0] == (width - Widgets.width[held]) / 2) context.fill(width / 2, 0, width / 2 + 1, height, 0x80FFFFFF);
+            if (Widgets.pos[held][1] == (height - 18) / 2) context.fill(0, height / 2, width, height / 2 + 1, 0x80FFFFFF);
+        }
         for (int i = 0; i < 3; i++) Widgets.draw(context, i);
     }
 
@@ -42,8 +46,9 @@ public class WidgetMoveScreen extends Screen {
     @Override
     public boolean mouseDragged(Click click, double dx, double dy) {
         if (held >= 0) {
-            Widgets.pos[held][0] = (int) click.x() - grabX;
-            Widgets.pos[held][1] = (int) click.y() - grabY;
+            int w = Widgets.width[held];
+            Widgets.pos[held][0] = Snap.to((int) click.x() - grabX, 4, (width - w) / 2, width - w - 4);
+            Widgets.pos[held][1] = Snap.to((int) click.y() - grabY, 4, (height - 18) / 2, height - 22);
         }
         return true;
     }

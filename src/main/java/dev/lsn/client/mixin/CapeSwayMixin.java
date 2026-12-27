@@ -5,6 +5,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.entity.model.PlayerCapeModel;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
+import org.joml.Quaternionf;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -22,8 +23,8 @@ public class CapeSwayMixin {
         if (!Cape.enabled || player == null || state.id != player.getId()) return;
         double t = System.currentTimeMillis() / 1000.0;
         // Two waves of different speeds so the gusts don't look like a metronome
-        cape.pitch += (float) (0.18 + 0.12 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 5.7));
-        cape.roll += (float) (0.05 * Math.sin(t * 1.7));
-        cape.yaw += (float) (0.04 * Math.sin(t * 3.1));
+        // Rotate in the cape's own space, where positive is always away from your back
+        float lift = (float) (0.16 + 0.09 * Math.sin(t * 2.3) + 0.04 * Math.sin(t * 5.7));
+        cape.rotate(new Quaternionf().rotateX(lift).rotateZ((float) (0.03 * Math.sin(t * 1.7))));
     }
 }
