@@ -19,6 +19,7 @@ public class LsnClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        Theme.load();
         // START tick runs before vanilla reads the hotbar keys
         ClientTickEvents.START_CLIENT_TICK.register(this::handleToggle);
         ClientTickEvents.END_CLIENT_TICK.register(reaper::onTick);
@@ -38,12 +39,13 @@ public class LsnClient implements ClientModInitializer {
         });
 
         HudElementRegistry.addLast(Identifier.of("lsnclient", "hud"), (context, counter) -> {
+            if (!Theme.hud) return;
             var font = MinecraftClient.getInstance().textRenderer;
-            context.drawTextWithShadow(font, "LSN CLIENT", 4, 4, 0xFFFFFFFF);
+            context.drawTextWithShadow(font, "LSN CLIENT", 4, 4, Theme.get(Theme.TEXT));
             context.drawTextWithShadow(font, "[5] Reaper Macros: " + (reaper.enabled ? "ON" : "OFF"),
-                    4, 14, reaper.enabled ? 0xFF55FF55 : 0xFFAAAAAA);
+                    4, 14, Theme.get(reaper.enabled ? Theme.ACCENT : Theme.DIM));
             context.drawTextWithShadow(font, "Auto Cart Refill: " + (cart.enabled ? "ON" : "OFF"),
-                    4, 24, cart.enabled ? 0xFF55FF55 : 0xFFAAAAAA);
+                    4, 24, Theme.get(cart.enabled ? Theme.ACCENT : Theme.DIM));
         });
     }
 
