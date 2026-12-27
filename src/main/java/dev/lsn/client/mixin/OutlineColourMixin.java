@@ -22,7 +22,7 @@ public class OutlineColourMixin {
             cir.setReturnValue(Theme.get(Theme.TURTLE) & 0xFFFFFF);
         }
         if (PearlEsp.enabled && ((Entity) (Object) this).getType() == EntityType.ENDER_PEARL) {
-            cir.setReturnValue(Theme.get(Theme.ACCENT) & 0xFFFFFF);
+            cir.setReturnValue(Theme.get(Theme.PEARL_GLOW) & 0xFFFFFF);
         }
     }
 }

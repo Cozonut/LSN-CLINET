@@ -28,14 +28,17 @@ public final class Nametags {
         Vec3d eye = camera.getCameraPos();
         Vec3d forward = Vec3d.fromPolar(camera.getPitch(), camera.getYaw());
 
-        for (PlayerEntity player : mc.world.getPlayers()) {
+        List<PlayerEntity> players = new ArrayList<>(mc.world.getPlayers());
+        // Far ones first, so nearer tags sit on top and don't swap order
+        players.sort(Comparator.comparingDouble((PlayerEntity p) -> -mc.player.squaredDistanceTo(p)));
+        for (PlayerEntity player : players) {
             float distance = mc.player.distanceTo(player);
             if (player == mc.player || !player.isAlive() || distance > range) continue;
             Vec3d head = player.getLerpedPos(tickProgress).add(0, player.getHeight() + 0.45, 0);
             if (head.subtract(eye).dotProduct(forward) <= 0) continue;   // behind you
             Vec3d screen = mc.gameRenderer.project(head);
-            int x = (int) ((screen.x + 1) / 2 * context.getScaledWindowWidth());
-            int y = (int) ((1 - screen.y) / 2 * context.getScaledWindowHeight());
+            float x = (float) ((screen.x + 1) / 2 * context.getScaledWindowWidth());
+            float y = (float) ((1 - screen.y) / 2 * context.getScaledWindowHeight());
 
             var matrices = context.getMatrices();
             matrices.pushMatrix();
@@ -57,7 +60,6 @@ public final class Nametags {
 
         int width = Draw.width(name) + Draw.width(health) + Draw.width(rest) + Draw.width(popText) + 12;
         int x = -width / 2;
-        Draw.glow(context, x, -14, width, 14, 6, Theme.get(Theme.ACCENT), 0.6f);
         Draw.round(context, x, -14, width, 14, 6, Theme.get(Theme.PANEL));
         x += 6;
         Draw.text(context, name, x, -11, Theme.get(Theme.TEXT));

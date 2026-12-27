@@ -46,6 +46,9 @@ public class ClickGui extends Screen {
                         new Module("Spear Swap", "Lunge with a key", () -> spear.enabled, () -> spear.enabled = !spear.enabled,
                                 List.of(new Slider("Repeat", () -> spear.repeatTicks, v -> spear.repeatTicks = v, 5, 40),
                                         new Slider("Swap back", () -> spear.swapBackTicks, v -> spear.swapBackTicks = v, 1, 10)), Theme.SPEAR),
+                        new Module("Cannon Breaker", "Hold to auto click", () -> CannonBreaker.enabled, () -> CannonBreaker.enabled = !CannonBreaker.enabled,
+                                List.of(new Slider("Min CPS", () -> CannonBreaker.minCps, v -> CannonBreaker.minCps = v, 1, 30, ""),
+                                        new Slider("Max CPS", () -> CannonBreaker.maxCps, v -> CannonBreaker.maxCps = v, 1, 30, "")), Theme.CANNON),
                         new Module("Chain Counter", "Counts sword hits", () -> ChainCounter.enabled, () -> ChainCounter.enabled = !ChainCounter.enabled,
                                 List.of(new Slider("Size", () -> ChainCounter.size, v -> ChainCounter.size = v, 1, 5, "")), Theme.CHAIN_HUD),
                         new Module("Auto Inv Totem", "Refills your totems", () -> totem.enabled, () -> totem.enabled = !totem.enabled,
@@ -56,6 +59,9 @@ public class ClickGui extends Screen {
                 new Category("Utility", List.of(
                         new Module("Auto Cart Refill", "Restocks TNT carts", () -> cart.enabled, () -> cart.enabled = !cart.enabled,
                                 List.of(new Slider("Delay", () -> cart.delayTicks, v -> cart.delayTicks = v, 0, 10)), Theme.CART),
+                        new Module("Shard Info", "Join and leave alerts", () -> ShardInfo.enabled, () -> ShardInfo.enabled = !ShardInfo.enabled,
+                                List.of(new Slider("Your area", () -> ShardInfo.area, v -> ShardInfo.area = v, 0, 1, ""),
+                                        new Slider("Server list", () -> ShardInfo.serverList, v -> ShardInfo.serverList = v, 0, 1, "")), Theme.SHARD_INFO),
                         new Module("LeverBind", "Levers to hotbar", () -> lever.enabled, () -> lever.enabled = !lever.enabled,
                                 List.of(new Slider("Hotbar slot", () -> Theme.leverSlot, v -> Theme.leverSlot = v, 1, 9, ""),
                                         new Slider("Delay", () -> lever.delayTicks, v -> lever.delayTicks = v, 0, 20)), Theme.LEVER))),
@@ -66,6 +72,8 @@ public class ClickGui extends Screen {
                                 List.of(new Slider("Chunk range", () -> TrapEsp.chunkRange, v -> TrapEsp.chunkRange = v, 1, 8, "")), Theme.TRAP_ESP),
                         new Module("Nametags", "Gear and health", () -> Nametags.enabled, () -> Nametags.enabled = !Nametags.enabled,
                                 List.of(new Slider("Range", () -> Nametags.range, v -> Nametags.range = v, 16, 128, "m")), Theme.NAMETAGS),
+                        new Module("Name Protect", "Hides real names", () -> NameProtect.enabled, () -> NameProtect.enabled = !NameProtect.enabled, List.of(), Theme.NAMES),
+                        new Module("Cape", "LSN cape", () -> Cape.enabled, () -> Cape.enabled = !Cape.enabled, List.of(), Theme.CAPE),
                         new Module("HUD", "On-screen list", () -> Theme.hud, () -> Theme.hud = !Theme.hud, List.of(), Theme.HUD))));
     }
 
@@ -157,9 +165,28 @@ public class ClickGui extends Screen {
             y += 34;
         }
         int bind = settings.bind();
+        int colour = bind == Theme.PEARL ? Theme.PEARL_GLOW : bind == Theme.TURTLE_ESP ? Theme.TURTLE
+                : bind == Theme.TRAP_ESP ? Theme.TRAP : bind == Theme.CHAIN_HUD ? Theme.CHAIN
+                : bind == Theme.SHARD_INFO ? Theme.SHARD : -1;
+        if (colour >= 0) {
+            String[] parts = {"Red", "Green", "Blue"};
+            for (int c = 0; c < 3; c++) {
+                int shift = 16 - c * 8, value = (Theme.get(colour) >>> shift) & 255;
+                slider(context, x, y, w - 36, parts[c], "" + value, value / 255.0, part -> Theme.set(colour,
+                        (Theme.get(colour) & ~(255 << shift)) | ((int) Math.round(part * 255) << shift)));
+                y += 34;
+            }
+            Draw.round(context, x + w - 30, y - 70, 30, 30, 8, Theme.get(colour));   // preview
+        }
         Draw.round(context, x, y, w, 26, 8, Theme.get(inside(mouseX, mouseY, x, y, w, 26) ? Theme.HOVER : Theme.HEADER));
         Draw.text(context, "Key: " + (binding == bind ? "press..." : Theme.keyName(bind)), x + 10, y + 9, Theme.get(Theme.TEXT));
         hits.add(new Hit(x, y, w, 26, button -> binding = bind, null));
+        if (bind == Theme.NAMES) {
+            int by = y + 32;
+            Draw.round(context, x, by, w, 26, 8, Theme.get(inside(mouseX, mouseY, x, by, w, 26) ? Theme.HOVER : Theme.HEADER));
+            Draw.text(context, "Edit names", x + 10, by + 9, Theme.get(Theme.TEXT));
+            hits.add(new Hit(x, by, w, 26, button -> client.setScreen(new NamesScreen(this)), null));
+        }
         if (bind == Theme.CHAIN_HUD) {
             int by = y + 32;
             Draw.round(context, x, by, w, 26, 8, Theme.get(inside(mouseX, mouseY, x, by, w, 26) ? Theme.HOVER : Theme.HEADER));
@@ -169,9 +196,9 @@ public class ClickGui extends Screen {
     }
 
     private void colours(DrawContext context, int x, int y, int w) {
-        for (int i = 0; i <= Theme.NAMES.length; i++) {
+        for (int i = 0; i <= 7; i++) {   // menu colours only
             int id = i, ry = y + i * 16;
-            boolean reset = i == Theme.NAMES.length;
+            boolean reset = i == 7;
             if (i == selected) Draw.round(context, x, ry, 130, 15, 6, Theme.get(Theme.HOVER));
             Draw.text(context, reset ? "Reset all" : Theme.NAMES[i], x + 8, ry + 4, Theme.get(Theme.TEXT));
             if (!reset) Draw.round(context, x + 112, ry + 2, 11, 11, 5, Theme.get(i) | 0xFF000000);

@@ -6,6 +6,7 @@ import dev.lsn.client.module.ReaperMacros;
 import dev.lsn.client.module.SpearSwap;
 import dev.lsn.client.module.TurtleEsp;
 import dev.lsn.client.module.TrapEsp;
+import dev.lsn.client.module.*;
 import dev.lsn.client.module.Nametags;
 import dev.lsn.client.module.ChainCounter;
 import net.minecraft.entity.LivingEntity;
@@ -29,7 +30,7 @@ public class LsnClient implements ClientModInitializer {
     private final LeverBind lever = new LeverBind();
     private final AutoInvTotem totem = new AutoInvTotem();
     private final SpearSwap spear = new SpearSwap();
-    private final boolean[] wasDown = new boolean[11];
+    private final boolean[] wasDown = new boolean[15];
 
     @Override
     public void onInitializeClient() {
@@ -66,7 +67,14 @@ public class LsnClient implements ClientModInitializer {
                 new Hud.Line(() -> "Auto Inv Totem [" + Theme.keyName(Theme.TOTEM) + "]", () -> totem.enabled),
                 new Hud.Line(() -> "Trap ESP [" + Theme.keyName(Theme.TRAP_ESP) + "]", () -> TrapEsp.enabled),
                 new Hud.Line(() -> "Nametags [" + Theme.keyName(Theme.NAMETAGS) + "]", () -> Nametags.enabled),
-                new Hud.Line(() -> "Chain Counter [" + Theme.keyName(Theme.CHAIN_HUD) + "]", () -> ChainCounter.enabled)));
+                new Hud.Line(() -> "Chain Counter [" + Theme.keyName(Theme.CHAIN_HUD) + "]", () -> ChainCounter.enabled),
+                new Hud.Line(() -> "Name Protect [" + Theme.keyName(Theme.NAMES) + "]", () -> NameProtect.enabled),
+                new Hud.Line(() -> "Cape [" + Theme.keyName(Theme.CAPE) + "]", () -> Cape.enabled),
+                new Hud.Line(() -> "Cannon Breaker [" + Theme.keyName(Theme.CANNON) + "]", () -> CannonBreaker.enabled),
+                new Hud.Line(() -> "Shard Info [" + Theme.keyName(Theme.SHARD_INFO) + "]", () -> ShardInfo.enabled)));
+        ClientTickEvents.START_CLIENT_TICK.register(CannonBreaker::onTick);
+        ClientTickEvents.END_CLIENT_TICK.register(ShardInfo::onTick);
+        HudElementRegistry.addLast(Identifier.of("lsnclient", "shard"), (context, counter) -> ShardInfo.render(context));
         HudElementRegistry.addLast(Identifier.of("lsnclient", "nametags"),
                 (context, counter) -> Nametags.render(context, counter.getTickProgress(true)));
         HudElementRegistry.addLast(Identifier.of("lsnclient", "chain"), (context, counter) -> ChainCounter.render(context));
@@ -97,7 +105,11 @@ public class LsnClient implements ClientModInitializer {
                 () -> totem.enabled = !totem.enabled,
                 () -> TrapEsp.enabled = !TrapEsp.enabled,
                 () -> Nametags.enabled = !Nametags.enabled,
-                () -> ChainCounter.enabled = !ChainCounter.enabled};
+                () -> ChainCounter.enabled = !ChainCounter.enabled,
+                () -> NameProtect.enabled = !NameProtect.enabled,
+                () -> Cape.enabled = !Cape.enabled,
+                () -> CannonBreaker.enabled = !CannonBreaker.enabled,
+                () -> ShardInfo.enabled = !ShardInfo.enabled};
 
         for (int i = 0; i < toggles.length; i++) {
             int key = Theme.BINDS[i];
