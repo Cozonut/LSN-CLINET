@@ -25,18 +25,20 @@ public class Hud {
         float seconds = Math.min(0.1f, (now - last) / 1e9f);
         last = now;
         float step = 1 - (float) Math.exp(-10 * seconds);   // same speed at any FPS
+        float row = 0;
         for (int i = -1; i < lines.size(); i++) {
             boolean on = i >= 0 && lines.get(i).on().getAsBoolean();
             if (i >= 0) {
-                slide[i] += ((Theme.hud ? 1 : 0) - slide[i]) * step * Math.max(0.3f, 1 - i * 0.07f);
-                glow[i] += ((on ? 1 : 0) - glow[i]) * step;
+                slide[i] += ((Theme.hud && on ? 1 : 0) - slide[i]) * step;
+                glow[i] = on ? 1 : slide[i];
             }
-            float shown = i < 0 ? slide[0] : slide[i];
+            float shown = i < 0 ? (Theme.hud ? 1 : 0) : slide[i];
             if (shown < 0.02f) continue;
 
-            String text = i < 0 ? "LSN CLIENT" : lines.get(i).name().get() + (on ? "  ON" : "  OFF");
+            String text = i < 0 ? "LSN CLIENT" : lines.get(i).name().get() + "";
             int x = Math.round(-160 * (1 - shown)) + 5;
-            int y = 4 + (i + 1) * 12;
+            int y = 4 + Math.round(row * 13);
+            row += i < 0 ? 1 : shown;
             float lit = i < 0 ? 1 : glow[i];
             Draw.round(context, x, y, Draw.width(text) + 12, 12, 6, Theme.get(Theme.PANEL));
             Draw.text(context, text, x + 6, y + 3,

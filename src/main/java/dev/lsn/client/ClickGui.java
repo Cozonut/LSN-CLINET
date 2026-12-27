@@ -49,6 +49,7 @@ public class ClickGui extends Screen {
                         new Module("Cannon Breaker", "Hold to auto click", () -> CannonBreaker.enabled, () -> CannonBreaker.enabled = !CannonBreaker.enabled,
                                 List.of(new Slider("Min CPS", () -> CannonBreaker.minCps, v -> CannonBreaker.minCps = v, 1, 30, ""),
                                         new Slider("Max CPS", () -> CannonBreaker.maxCps, v -> CannonBreaker.maxCps = v, 1, 30, "")), Theme.CANNON),
+                        new Module("No Friend Damage", "Spares friends", () -> Friends.noDamage, () -> Friends.noDamage = !Friends.noDamage, List.of(), Theme.NOFRIEND),
                         new Module("Aim Optimiser", "Slower aim in water", () -> AimOptimiser.enabled, () -> AimOptimiser.enabled = !AimOptimiser.enabled,
                                 List.of(new Slider("Slow by", () -> AimOptimiser.slow, v -> AimOptimiser.slow = v, 5, 90, "%"),
                                         new Slider("Within", () -> AimOptimiser.range, v -> AimOptimiser.range = v, 2, 20, "m")), Theme.AIM),
@@ -85,7 +86,16 @@ public class ClickGui extends Screen {
                         new Module("Cape", "LSN cape", () -> Cape.enabled, () -> Cape.enabled = !Cape.enabled, List.of(), Theme.CAPE),
                         new Module("Scoreboard", "Custom sidebar", () -> Scoreboard.enabled, () -> Scoreboard.enabled = !Scoreboard.enabled,
                                 List.of(new Slider("Lobby layout", () -> Scoreboard.lobby, v -> Scoreboard.lobby = v, 0, 1, "")), Theme.SCORE),
-                        new Module("HUD", "On-screen list", () -> Theme.hud, () -> Theme.hud = !Theme.hud, List.of(), Theme.HUD))));
+                        new Module("HUD", "On-screen list", () -> Theme.hud, () -> Theme.hud = !Theme.hud, List.of(), Theme.HUD))),
+                new Category("Widgets", List.of(
+                        new Module("FPS", "Frame rate", () -> Widgets.enabled[0], () -> Widgets.enabled[0] = !Widgets.enabled[0], List.of(), Theme.FPS),
+                        new Module("Spotify", "Current song", () -> Widgets.enabled[1], () -> Widgets.enabled[1] = !Widgets.enabled[1], List.of(), Theme.SPOTIFY),
+                        new Module("Direction", "N, NE, E...", () -> Widgets.enabled[2], () -> Widgets.enabled[2] = !Widgets.enabled[2], List.of(), Theme.DIRECTION))),
+                new Category("Team", List.of(
+                        new Module("Ping", "Mark a spot", () -> Team.ping, () -> Team.ping = !Team.ping,
+                                List.of(new Slider("Stays for", () -> Team.pingSeconds, v -> Team.pingSeconds = v, 3, 60, "s")), Theme.PING),
+                        new Module("Team Tracker", "Teammate faces", () -> Team.tracker, () -> Team.tracker = !Team.tracker,
+                                List.of(new Slider("Show beyond", () -> Team.trackFrom, v -> Team.trackFrom = v, 20, 500, "m")), Theme.TRACKER))));
     }
 
     @Override
@@ -106,9 +116,9 @@ public class ClickGui extends Screen {
 
         Draw.text(context, "LSN CLIENT", x + 14, y + 16, text);
         hits.add(new Hit(x, y, SIDE, 34, button -> moving = true, null));
-        for (int i = 0; i <= categories.size(); i++) {
+        for (int i = 0; i <= categories.size() + 1; i++) {
             int id = i, ty = y + 42 + i * 26;
-            String name = i < categories.size() ? categories.get(i).name() : "Colours";
+            String name = i < categories.size() ? categories.get(i).name() : i == categories.size() ? "Colours" : "Friends";
             float on = ease(fade, "tab" + i, page == i);
             float over = ease(hover, "tab" + i, inside(mouseX, mouseY, x + 8, ty, SIDE - 14, 22));
             Draw.glow(context, x + 8, ty, SIDE - 14, 22, 7, accent, on);
@@ -116,6 +126,10 @@ public class ClickGui extends Screen {
                     Draw.blend(Draw.alpha(Theme.get(Theme.HOVER), over), accent, on));
             Draw.text(context, name, x + 18, ty + 7, Draw.blend(dim, text, Math.max(on, over)));
             hits.add(new Hit(x + 8, ty, SIDE - 14, 22, button -> {
+                if (id > categories.size()) {
+                    client.setScreen(new FieldsScreen(this, true));
+                    return;
+                }
                 page = id;
                 settings = null;
                 binding = -1;
@@ -178,7 +192,8 @@ public class ClickGui extends Screen {
         int bind = settings.bind();
         int colour = bind == Theme.PEARL ? Theme.PEARL_GLOW : bind == Theme.TURTLE_ESP ? Theme.TURTLE
                 : bind == Theme.TRAP_ESP ? Theme.TRAP : bind == Theme.CHAIN_HUD ? Theme.CHAIN
-                : bind == Theme.SHARD_INFO ? Theme.SHARD : -1;
+                : bind == Theme.SHARD_INFO ? Theme.SHARD
+                : bind == Theme.FPS || bind == Theme.SPOTIFY || bind == Theme.DIRECTION || bind == Theme.PING ? Theme.WIDGET : -1;
         if (colour >= 0) {
             String[] parts = {"Red", "Green", "Blue"};
             for (int c = 0; c < 3; c++) {
@@ -203,6 +218,16 @@ public class ClickGui extends Screen {
             Draw.round(context, x, by, w, 26, 8, Theme.get(inside(mouseX, mouseY, x, by, w, 26) ? Theme.HOVER : Theme.HEADER));
             Draw.text(context, "Edit text", x + 10, by + 9, Theme.get(Theme.TEXT));
             hits.add(new Hit(x, by, w, 26, button -> client.setScreen(new ScoreScreen(this)), null));
+        }
+        if (bind == Theme.FPS || bind == Theme.SPOTIFY || bind == Theme.DIRECTION
+                || bind == Theme.PING || bind == Theme.TRACKER) {
+            boolean team = bind == Theme.PING || bind == Theme.TRACKER;
+            // Sits below the colour sliders where there are some
+            int by = y + 32;
+            Draw.round(context, x, by, w, 26, 8, Theme.get(inside(mouseX, mouseY, x, by, w, 26) ? Theme.HOVER : Theme.HEADER));
+            Draw.text(context, team ? "Server and team code" : "Move boxes", x + 10, by + 9, Theme.get(Theme.TEXT));
+            hits.add(new Hit(x, by, w, 26, button -> client.setScreen(
+                    team ? new FieldsScreen(this, false) : new WidgetMoveScreen(this)), null));
         }
         if (bind == Theme.CHAIN_HUD) {
             int by = y + 32;
@@ -255,6 +280,11 @@ public class ClickGui extends Screen {
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         double mx = click.x(), my = click.y();
+        if (binding >= 0 && click.button() >= 2) {
+            Theme.BINDS[binding] = -100 - click.button();
+            binding = -1;
+            return true;
+        }
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit hit = hits.get(i);
             if (!inside(mx, my, hit.x(), hit.y(), hit.w(), hit.h())) continue;

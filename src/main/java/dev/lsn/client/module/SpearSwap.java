@@ -25,8 +25,7 @@ public class SpearSwap {
     public void onStartTick(MinecraftClient mc) {
         if (cooldown > 0) cooldown--;
         boolean down = enabled && mc.player != null && mc.currentScreen == null
-                && Theme.BINDS[Theme.SPEAR] > 0
-                && InputUtil.isKeyPressed(mc.getWindow(), Theme.BINDS[Theme.SPEAR]);
+                && Theme.down(Theme.BINDS[Theme.SPEAR]);
         boolean pressed = down && !wasDown;
         wasDown = down;
         if (!down || originalSlot != -1 || (!pressed && cooldown > 0)) return;

@@ -18,7 +18,7 @@ public final class AimOptimiser {
         Vec3d eye = mc.player.getEyePos();
         Vec3d end = eye.add(mc.player.getRotationVec(1).multiply(range));
         for (var other : mc.world.getPlayers()) {
-            if (other != mc.player && other.isAlive() && mc.player.canSee(other)
+            if (other != mc.player && other.isAlive() && !Friends.is(other) && mc.player.canSee(other)
                     && other.getBoundingBox().expand(0.1).raycast(eye, end).isPresent()) {
                 return 1 - slow / 100.0;
             }

@@ -30,7 +30,7 @@ public class LsnClient implements ClientModInitializer {
     private final LeverBind lever = new LeverBind();
     private final AutoInvTotem totem = new AutoInvTotem();
     private final SpearSwap spear = new SpearSwap();
-    private final boolean[] wasDown = new boolean[19];
+    private final boolean[] wasDown = new boolean[25];
 
     @Override
     public void onInitializeClient() {
@@ -49,6 +49,9 @@ public class LsnClient implements ClientModInitializer {
         });
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+            if (Friends.noDamage && player == MinecraftClient.getInstance().player && Friends.is(entity)) {
+                return ActionResult.FAIL;
+            }
             if (player == MinecraftClient.getInstance().player && entity instanceof LivingEntity
                     && player.getMainHandStack().isIn(ItemTags.SWORDS)) {
                 ChainCounter.hit();   // checked before Reaper Macros swaps your slot
@@ -75,7 +78,13 @@ public class LsnClient implements ClientModInitializer {
                 new Hud.Line(() -> "Scoreboard [" + Theme.keyName(Theme.SCORE) + "]", () -> Scoreboard.enabled),
                 new Hud.Line(() -> "Freecam [" + Theme.keyName(Theme.FREECAM) + "]", () -> Freecam.enabled),
                 new Hud.Line(() -> "Anti Drop [" + Theme.keyName(Theme.ANTIDROP) + "]", () -> AntiDrop.enabled),
-                new Hud.Line(() -> "Aim Optimiser [" + Theme.keyName(Theme.AIM) + "]", () -> AimOptimiser.enabled)));
+                new Hud.Line(() -> "Aim Optimiser [" + Theme.keyName(Theme.AIM) + "]", () -> AimOptimiser.enabled),
+                new Hud.Line(() -> "Ping [" + Theme.keyName(Theme.PING) + "]", () -> Team.ping),
+                new Hud.Line(() -> "Team Tracker", () -> Team.tracker),
+                new Hud.Line(() -> "No Friend Damage", () -> Friends.noDamage)));
+        ClientTickEvents.END_CLIENT_TICK.register(Team::onTick);
+        HudElementRegistry.addLast(Identifier.of("lsnclient", "team"), (context, counter) -> Team.render(context));
+        HudElementRegistry.addLast(Identifier.of("lsnclient", "widgets"), (context, counter) -> Widgets.render(context));
         HudElementRegistry.addLast(Identifier.of("lsnclient", "scoreboard"), (context, counter) -> Scoreboard.render(context));
         ClientTickEvents.START_CLIENT_TICK.register(CannonBreaker::onTick);
         ClientTickEvents.END_CLIENT_TICK.register(ShardInfo::onTick);
@@ -118,20 +127,25 @@ public class LsnClient implements ClientModInitializer {
                 () -> Scoreboard.enabled = !Scoreboard.enabled,
                 () -> Freecam.enabled = !Freecam.enabled,
                 () -> AntiDrop.enabled = !AntiDrop.enabled,
-                () -> AimOptimiser.enabled = !AimOptimiser.enabled};
+                () -> AimOptimiser.enabled = !AimOptimiser.enabled,
+                () -> Widgets.enabled[0] = !Widgets.enabled[0],
+                () -> Widgets.enabled[1] = !Widgets.enabled[1],
+                () -> Widgets.enabled[2] = !Widgets.enabled[2],
+                () -> Team.makePing(mc),
+                () -> Team.tracker = !Team.tracker,
+                () -> Friends.noDamage = !Friends.noDamage};
 
         for (int i = 0; i < toggles.length; i++) {
             int key = Theme.BINDS[i];
-            boolean down = toggles[i] != null && key > 0 && mc.player != null && mc.currentScreen == null
-                    && InputUtil.isKeyPressed(mc.getWindow(), key);
-            if (down) {
+            boolean down = toggles[i] != null && mc.player != null && mc.currentScreen == null && Theme.down(key);
+            if (down && key > 0) {
                 // Stop a number bind from also selecting that hotbar slot
                 String name = InputUtil.Type.KEYSYM.createFromCode(key).getTranslationKey();
                 for (var slot : mc.options.hotbarKeys) {
                     if (slot.getBoundKeyTranslationKey().equals(name)) while (slot.wasPressed()) {}
                 }
-                if (!wasDown[i]) toggles[i].run();
             }
+            if (down && !wasDown[i]) toggles[i].run();
             wasDown[i] = down;
         }
     }

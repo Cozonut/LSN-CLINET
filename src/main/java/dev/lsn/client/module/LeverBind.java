@@ -21,10 +21,9 @@ public class LeverBind {
             return;
         }
         int key = Theme.BINDS[Theme.LEVER];
-        boolean down = enabled && key > 0 && mc.currentScreen == null
-                && (InputUtil.isKeyPressed(mc.getWindow(), key)
+        boolean down = enabled && mc.currentScreen == null && (Theme.down(key)
                 // UK keyboards send 162, not 92, for the backslash beside left Shift
-                || key == 92 && InputUtil.isKeyPressed(mc.getWindow(), 162));
+                || key == 92 && Theme.down(162));
         boolean pressed = down && !wasDown;
         wasDown = down;
 
