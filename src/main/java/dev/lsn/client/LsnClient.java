@@ -1,7 +1,11 @@
 package dev.lsn.client;
 
 import dev.lsn.client.module.AutoCartRefill;
+import dev.lsn.client.module.PearlEsp;
 import dev.lsn.client.module.ReaperMacros;
+import dev.lsn.client.module.SpearSwap;
+import dev.lsn.client.module.TurtleEsp;
+import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -15,7 +19,8 @@ import org.lwjgl.glfw.GLFW;
 public class LsnClient implements ClientModInitializer {
     private final ReaperMacros reaper = new ReaperMacros();
     private final AutoCartRefill cart = new AutoCartRefill();
-    private boolean wasDown;
+    private final SpearSwap spear = new SpearSwap();
+    private final boolean[] wasDown = new boolean[6];
 
     @Override
     public void onInitializeClient() {
@@ -29,7 +34,7 @@ public class LsnClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (mc.player != null && mc.currentScreen == null
                     && InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT)) {
-                mc.setScreen(new ClickGui(reaper, cart));
+                mc.setScreen(new ClickGui(reaper, spear, cart));
             }
         });
 
@@ -38,25 +43,41 @@ public class LsnClient implements ClientModInitializer {
             return ActionResult.PASS;
         });
 
-        HudElementRegistry.addLast(Identifier.of("lsnclient", "hud"), (context, counter) -> {
-            if (!Theme.hud) return;
-            var font = MinecraftClient.getInstance().textRenderer;
-            context.drawTextWithShadow(font, "LSN CLIENT", 4, 4, Theme.get(Theme.TEXT));
-            context.drawTextWithShadow(font, "[5] Reaper Macros: " + (reaper.enabled ? "ON" : "OFF"),
-                    4, 14, Theme.get(reaper.enabled ? Theme.ACCENT : Theme.DIM));
-            context.drawTextWithShadow(font, "Auto Cart Refill: " + (cart.enabled ? "ON" : "OFF"),
-                    4, 24, Theme.get(cart.enabled ? Theme.ACCENT : Theme.DIM));
-        });
+        Hud hud = new Hud(List.of(
+                new Hud.Line(() -> "Reaper Macros [" + Theme.keyName(Theme.REAPER) + "]", () -> reaper.enabled),
+                new Hud.Line(() -> "Spear Swap [" + Theme.keyName(Theme.SPEAR) + "]", () -> spear.enabled),
+                new Hud.Line(() -> "Auto Cart Refill [" + Theme.keyName(Theme.CART) + "]", () -> cart.enabled),
+                new Hud.Line(() -> "Pearl ESP [" + Theme.keyName(Theme.PEARL) + "]", () -> PearlEsp.enabled),
+                new Hud.Line(() -> "Turtle ESP [" + Theme.keyName(Theme.TURTLE_ESP) + "]", () -> TurtleEsp.enabled)));
+        ClientTickEvents.END_CLIENT_TICK.register(TurtleEsp::onTick);
+        HudElementRegistry.addLast(Identifier.of("lsnclient", "hud"), (context, counter) -> hud.render(context));
+
+        ClientTickEvents.START_CLIENT_TICK.register(spear::onStartTick);
+        ClientTickEvents.END_CLIENT_TICK.register(spear::onEndTick);
     }
 
     private void handleToggle(MinecraftClient mc) {
-        boolean down = mc.player != null && mc.currentScreen == null
-                && InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_5);
-        if (down) {
-            // Stop 5 from also selecting hotbar slot 5
-            while (mc.options.hotbarKeys[4].wasPressed()) {}
-            if (!wasDown) reaper.enabled = !reaper.enabled;
+        Runnable[] toggles = {
+                () -> reaper.enabled = !reaper.enabled,
+                null,   // Spear Swap's key performs the lunge instead
+                () -> cart.enabled = !cart.enabled,
+                () -> PearlEsp.enabled = !PearlEsp.enabled,
+                () -> Theme.hud = !Theme.hud,
+                () -> TurtleEsp.enabled = !TurtleEsp.enabled};
+
+        for (int i = 0; i < toggles.length; i++) {
+            int key = Theme.BINDS[i];
+            boolean down = toggles[i] != null && key > 0 && mc.player != null && mc.currentScreen == null
+                    && InputUtil.isKeyPressed(mc.getWindow(), key);
+            if (down) {
+                // Stop a number bind from also selecting that hotbar slot
+                String name = InputUtil.Type.KEYSYM.createFromCode(key).getTranslationKey();
+                for (var slot : mc.options.hotbarKeys) {
+                    if (slot.getBoundKeyTranslationKey().equals(name)) while (slot.wasPressed()) {}
+                }
+                if (!wasDown[i]) toggles[i].run();
+            }
+            wasDown[i] = down;
         }
-        wasDown = down;
     }
 }
