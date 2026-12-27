@@ -1,6 +1,7 @@
 package dev.lsn.client;
 
 import dev.lsn.client.module.ChainCounter;
+import dev.lsn.client.module.*;
 import dev.lsn.client.module.NameProtect;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.util.InputUtil;
@@ -19,8 +20,8 @@ public final class Theme {
     public static boolean hud = true;   // on-screen module list
 
     // Keybinds, -1 = none. Defaults: 5 and Left Ctrl
-    public static final int REAPER = 0, SPEAR = 1, CART = 2, PEARL = 3, HUD = 4, TURTLE_ESP = 5, LEVER = 6, TOTEM = 7, TRAP_ESP = 8, NAMETAGS = 9, CHAIN_HUD = 10, NAMES = 11, CAPE = 12, CANNON = 13, SHARD_INFO = 14;
-    public static final int[] BINDS = {53, 341, -1, -1, -1, -1, 92, -1, -1, -1, -1, -1, -1, -1, -1};
+    public static final int REAPER = 0, SPEAR = 1, CART = 2, PEARL = 3, HUD = 4, TURTLE_ESP = 5, LEVER = 6, TOTEM = 7, TRAP_ESP = 8, NAMETAGS = 9, CHAIN_HUD = 10, NAME_PROTECT = 11, CAPE = 12, CANNON = 13, SHARD_INFO = 14, SCORE = 15, FREECAM = 16, ANTIDROP = 17, AIM = 18;
+    public static final int[] BINDS = {53, 341, -1, -1, -1, -1, 92, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 
     public static String keyName(int module) {
         if (BINDS[module] < 0) return "none";
@@ -51,6 +52,10 @@ public final class Theme {
         out.append("\nchain=").append(ChainCounter.x).append(',').append(ChainCounter.y).append(',').append(ChainCounter.size);
         out.append("\nname=").append(NameProtect.ownName);
         for (int i = 0; i < 6; i++) out.append("\nfriend=").append(NameProtect.real[i]).append('=').append(NameProtect.fake[i]);
+        out.append("\nextra=").append(Nametags.tagSize).append(',').append(Nametags.itemSize).append(',')
+                .append(Nametags.numberSize).append(',').append(AimOptimiser.slow).append(',')
+                .append(AimOptimiser.range).append(',').append(Freecam.speed).append(',').append(Scoreboard.lobby);
+        for (int i = 0; i < Scoreboard.values.length; i++) out.append("\nscore=").append(i).append('=').append(Scoreboard.values[i]);
         try {
             Files.writeString(file(), out.toString());
         } catch (Exception e) {
@@ -64,7 +69,19 @@ public final class Theme {
             int colour = 0, friend = 0;
             for (String raw : Files.readAllLines(file())) {
                 String line = raw.trim();
-                if (line.startsWith("name=")) {
+                if (line.startsWith("extra=")) {
+                    String[] n = line.substring(6).split(",");
+                    Nametags.tagSize = Integer.parseInt(n[0]);
+                    Nametags.itemSize = Integer.parseInt(n[1]);
+                    Nametags.numberSize = Integer.parseInt(n[2]);
+                    AimOptimiser.slow = Integer.parseInt(n[3]);
+                    AimOptimiser.range = Integer.parseInt(n[4]);
+                    Freecam.speed = Integer.parseInt(n[5]);
+                    Scoreboard.lobby = Integer.parseInt(n[6]);
+                } else if (line.startsWith("score=")) {
+                    String[] pair = line.substring(6).split("=", 2);
+                    if (pair.length == 2) Scoreboard.values[Integer.parseInt(pair[0])] = pair[1];
+                } else if (line.startsWith("name=")) {
                     NameProtect.ownName = line.substring(5);
                 } else if (line.startsWith("friend=")) {
                     String[] pair = line.substring(7).split("=", -1);

@@ -30,7 +30,7 @@ public class LsnClient implements ClientModInitializer {
     private final LeverBind lever = new LeverBind();
     private final AutoInvTotem totem = new AutoInvTotem();
     private final SpearSwap spear = new SpearSwap();
-    private final boolean[] wasDown = new boolean[15];
+    private final boolean[] wasDown = new boolean[19];
 
     @Override
     public void onInitializeClient() {
@@ -68,10 +68,15 @@ public class LsnClient implements ClientModInitializer {
                 new Hud.Line(() -> "Trap ESP [" + Theme.keyName(Theme.TRAP_ESP) + "]", () -> TrapEsp.enabled),
                 new Hud.Line(() -> "Nametags [" + Theme.keyName(Theme.NAMETAGS) + "]", () -> Nametags.enabled),
                 new Hud.Line(() -> "Chain Counter [" + Theme.keyName(Theme.CHAIN_HUD) + "]", () -> ChainCounter.enabled),
-                new Hud.Line(() -> "Name Protect [" + Theme.keyName(Theme.NAMES) + "]", () -> NameProtect.enabled),
+                new Hud.Line(() -> "Name Protect [" + Theme.keyName(Theme.NAME_PROTECT) + "]", () -> NameProtect.enabled),
                 new Hud.Line(() -> "Cape [" + Theme.keyName(Theme.CAPE) + "]", () -> Cape.enabled),
                 new Hud.Line(() -> "Cannon Breaker [" + Theme.keyName(Theme.CANNON) + "]", () -> CannonBreaker.enabled),
-                new Hud.Line(() -> "Shard Info [" + Theme.keyName(Theme.SHARD_INFO) + "]", () -> ShardInfo.enabled)));
+                new Hud.Line(() -> "Shard Info [" + Theme.keyName(Theme.SHARD_INFO) + "]", () -> ShardInfo.enabled),
+                new Hud.Line(() -> "Scoreboard [" + Theme.keyName(Theme.SCORE) + "]", () -> Scoreboard.enabled),
+                new Hud.Line(() -> "Freecam [" + Theme.keyName(Theme.FREECAM) + "]", () -> Freecam.enabled),
+                new Hud.Line(() -> "Anti Drop [" + Theme.keyName(Theme.ANTIDROP) + "]", () -> AntiDrop.enabled),
+                new Hud.Line(() -> "Aim Optimiser [" + Theme.keyName(Theme.AIM) + "]", () -> AimOptimiser.enabled)));
+        HudElementRegistry.addLast(Identifier.of("lsnclient", "scoreboard"), (context, counter) -> Scoreboard.render(context));
         ClientTickEvents.START_CLIENT_TICK.register(CannonBreaker::onTick);
         ClientTickEvents.END_CLIENT_TICK.register(ShardInfo::onTick);
         HudElementRegistry.addLast(Identifier.of("lsnclient", "shard"), (context, counter) -> ShardInfo.render(context));
@@ -109,7 +114,11 @@ public class LsnClient implements ClientModInitializer {
                 () -> NameProtect.enabled = !NameProtect.enabled,
                 () -> Cape.enabled = !Cape.enabled,
                 () -> CannonBreaker.enabled = !CannonBreaker.enabled,
-                () -> ShardInfo.enabled = !ShardInfo.enabled};
+                () -> ShardInfo.enabled = !ShardInfo.enabled,
+                () -> Scoreboard.enabled = !Scoreboard.enabled,
+                () -> Freecam.enabled = !Freecam.enabled,
+                () -> AntiDrop.enabled = !AntiDrop.enabled,
+                () -> AimOptimiser.enabled = !AimOptimiser.enabled};
 
         for (int i = 0; i < toggles.length; i++) {
             int key = Theme.BINDS[i];

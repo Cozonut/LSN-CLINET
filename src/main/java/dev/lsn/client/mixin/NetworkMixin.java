@@ -25,6 +25,9 @@ public class NetworkMixin {
     @Inject(method = "onEntityDamage", at = @At("TAIL"))
     private void lsn$resetChain(EntityDamageS2CPacket packet, CallbackInfo ci) {
         var player = MinecraftClient.getInstance().player;
-        if (player != null && packet.entityId() == player.getId()) ChainCounter.count = 0;
+        if (player != null && packet.entityId() == player.getId()) {
+            ChainCounter.count = 0;
+            dev.lsn.client.module.Freecam.enabled = false;   // come back if you're attacked
+        }
     }
 }

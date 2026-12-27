@@ -36,7 +36,7 @@ public class Hud {
 
             String text = i < 0 ? "LSN CLIENT" : lines.get(i).name().get() + (on ? "  ON" : "  OFF");
             int x = Math.round(-160 * (1 - shown)) + 5;
-            int y = 5 + (i + 1) * 13;
+            int y = 4 + (i + 1) * 12;
             float lit = i < 0 ? 1 : glow[i];
             Draw.round(context, x, y, Draw.width(text) + 12, 12, 6, Theme.get(Theme.PANEL));
             Draw.text(context, text, x + 6, y + 3,

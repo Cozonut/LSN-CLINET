@@ -49,6 +49,9 @@ public class ClickGui extends Screen {
                         new Module("Cannon Breaker", "Hold to auto click", () -> CannonBreaker.enabled, () -> CannonBreaker.enabled = !CannonBreaker.enabled,
                                 List.of(new Slider("Min CPS", () -> CannonBreaker.minCps, v -> CannonBreaker.minCps = v, 1, 30, ""),
                                         new Slider("Max CPS", () -> CannonBreaker.maxCps, v -> CannonBreaker.maxCps = v, 1, 30, "")), Theme.CANNON),
+                        new Module("Aim Optimiser", "Slower aim in water", () -> AimOptimiser.enabled, () -> AimOptimiser.enabled = !AimOptimiser.enabled,
+                                List.of(new Slider("Slow by", () -> AimOptimiser.slow, v -> AimOptimiser.slow = v, 5, 90, "%"),
+                                        new Slider("Within", () -> AimOptimiser.range, v -> AimOptimiser.range = v, 2, 20, "m")), Theme.AIM),
                         new Module("Chain Counter", "Counts sword hits", () -> ChainCounter.enabled, () -> ChainCounter.enabled = !ChainCounter.enabled,
                                 List.of(new Slider("Size", () -> ChainCounter.size, v -> ChainCounter.size = v, 1, 5, "")), Theme.CHAIN_HUD),
                         new Module("Auto Inv Totem", "Refills your totems", () -> totem.enabled, () -> totem.enabled = !totem.enabled,
@@ -62,6 +65,9 @@ public class ClickGui extends Screen {
                         new Module("Shard Info", "Join and leave alerts", () -> ShardInfo.enabled, () -> ShardInfo.enabled = !ShardInfo.enabled,
                                 List.of(new Slider("Your area", () -> ShardInfo.area, v -> ShardInfo.area = v, 0, 1, ""),
                                         new Slider("Server list", () -> ShardInfo.serverList, v -> ShardInfo.serverList = v, 0, 1, "")), Theme.SHARD_INFO),
+                        new Module("Freecam", "Fly the camera", () -> Freecam.enabled, () -> Freecam.enabled = !Freecam.enabled,
+                                List.of(new Slider("Speed", () -> Freecam.speed, v -> Freecam.speed = v, 4, 40, "")), Theme.FREECAM),
+                        new Module("Anti Drop", "Keeps valuables", () -> AntiDrop.enabled, () -> AntiDrop.enabled = !AntiDrop.enabled, List.of(), Theme.ANTIDROP),
                         new Module("LeverBind", "Levers to hotbar", () -> lever.enabled, () -> lever.enabled = !lever.enabled,
                                 List.of(new Slider("Hotbar slot", () -> Theme.leverSlot, v -> Theme.leverSlot = v, 1, 9, ""),
                                         new Slider("Delay", () -> lever.delayTicks, v -> lever.delayTicks = v, 0, 20)), Theme.LEVER))),
@@ -71,9 +77,14 @@ public class ClickGui extends Screen {
                         new Module("Trap ESP", "Shows trap items", () -> TrapEsp.enabled, () -> TrapEsp.enabled = !TrapEsp.enabled,
                                 List.of(new Slider("Chunk range", () -> TrapEsp.chunkRange, v -> TrapEsp.chunkRange = v, 1, 8, "")), Theme.TRAP_ESP),
                         new Module("Nametags", "Gear and health", () -> Nametags.enabled, () -> Nametags.enabled = !Nametags.enabled,
-                                List.of(new Slider("Range", () -> Nametags.range, v -> Nametags.range = v, 16, 128, "m")), Theme.NAMETAGS),
-                        new Module("Name Protect", "Hides real names", () -> NameProtect.enabled, () -> NameProtect.enabled = !NameProtect.enabled, List.of(), Theme.NAMES),
+                                List.of(new Slider("Range", () -> Nametags.range, v -> Nametags.range = v, 16, 128, "m"),
+                                        new Slider("Name bar size", () -> Nametags.tagSize, v -> Nametags.tagSize = v, 50, 200, "%"),
+                                        new Slider("Item size", () -> Nametags.itemSize, v -> Nametags.itemSize = v, 50, 200, "%"),
+                                        new Slider("Durability size", () -> Nametags.numberSize, v -> Nametags.numberSize = v, 50, 200, "%")), Theme.NAMETAGS),
+                        new Module("Name Protect", "Hides real names", () -> NameProtect.enabled, () -> NameProtect.enabled = !NameProtect.enabled, List.of(), Theme.NAME_PROTECT),
                         new Module("Cape", "LSN cape", () -> Cape.enabled, () -> Cape.enabled = !Cape.enabled, List.of(), Theme.CAPE),
+                        new Module("Scoreboard", "Custom sidebar", () -> Scoreboard.enabled, () -> Scoreboard.enabled = !Scoreboard.enabled,
+                                List.of(new Slider("Lobby layout", () -> Scoreboard.lobby, v -> Scoreboard.lobby = v, 0, 1, "")), Theme.SCORE),
                         new Module("HUD", "On-screen list", () -> Theme.hud, () -> Theme.hud = !Theme.hud, List.of(), Theme.HUD))));
     }
 
@@ -162,7 +173,7 @@ public class ClickGui extends Screen {
             slider(context, x, y, w, s.name(), s.get().getAsInt() + s.unit(),
                     (s.get().getAsInt() - s.min()) / (double) (s.max() - s.min()),
                     part -> s.set().accept(s.min() + (int) Math.round(part * (s.max() - s.min()))));
-            y += 34;
+            y += 32;
         }
         int bind = settings.bind();
         int colour = bind == Theme.PEARL ? Theme.PEARL_GLOW : bind == Theme.TURTLE_ESP ? Theme.TURTLE
@@ -181,11 +192,17 @@ public class ClickGui extends Screen {
         Draw.round(context, x, y, w, 26, 8, Theme.get(inside(mouseX, mouseY, x, y, w, 26) ? Theme.HOVER : Theme.HEADER));
         Draw.text(context, "Key: " + (binding == bind ? "press..." : Theme.keyName(bind)), x + 10, y + 9, Theme.get(Theme.TEXT));
         hits.add(new Hit(x, y, w, 26, button -> binding = bind, null));
-        if (bind == Theme.NAMES) {
+        if (bind == Theme.NAME_PROTECT) {
             int by = y + 32;
             Draw.round(context, x, by, w, 26, 8, Theme.get(inside(mouseX, mouseY, x, by, w, 26) ? Theme.HOVER : Theme.HEADER));
             Draw.text(context, "Edit names", x + 10, by + 9, Theme.get(Theme.TEXT));
             hits.add(new Hit(x, by, w, 26, button -> client.setScreen(new NamesScreen(this)), null));
+        }
+        if (bind == Theme.SCORE) {
+            int by = y + 32;
+            Draw.round(context, x, by, w, 26, 8, Theme.get(inside(mouseX, mouseY, x, by, w, 26) ? Theme.HOVER : Theme.HEADER));
+            Draw.text(context, "Edit text", x + 10, by + 9, Theme.get(Theme.TEXT));
+            hits.add(new Hit(x, by, w, 26, button -> client.setScreen(new ScoreScreen(this)), null));
         }
         if (bind == Theme.CHAIN_HUD) {
             int by = y + 32;
