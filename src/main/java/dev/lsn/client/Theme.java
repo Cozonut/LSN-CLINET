@@ -77,8 +77,9 @@ public final class Theme {
                 .append(Cosmetics.wings).append(',').append(Cosmetics.wingsOn ? 1 : 0).append(',')
                 .append(Cosmetics.pet).append(',').append(Cosmetics.petOn ? 1 : 0).append(',')
                 .append(Cosmetics.emote).append(',').append(Cosmetics.emoteOn ? 1 : 0);
-        out.append("\nui=").append(Christmas.enabled ? 1 : 0).append(',').append(Sounds.enabled ? 1 : 0);
+        out.append("\nui=").append(Christmas.mode).append(',').append(Sounds.enabled ? 1 : 0);
         out.append("\nsky=").append(Sky.mode).append(',').append(Honorable.volume);
+        out.append("\naim=").append(AimOptimiser.pull).append(',').append(AimOptimiser.waterOnly);
         try {
             Files.writeString(file(), out.toString());
         } catch (Exception e) {
@@ -92,13 +93,17 @@ public final class Theme {
             int colour = 0, friend = 0;
             for (String raw : Files.readAllLines(file())) {
                 String line = raw.trim();
-                if (line.startsWith("sky=")) {
+                if (line.startsWith("aim=")) {
+                    String[] n = line.substring(4).split(",");
+                    AimOptimiser.pull = Integer.parseInt(n[0]);
+                    AimOptimiser.waterOnly = Integer.parseInt(n[1]);
+                } else if (line.startsWith("sky=")) {
                     String[] n = line.substring(4).split(",");
                     Sky.mode = Math.max(0, Math.min(3, Integer.parseInt(n[0])));
                     Honorable.volume = Integer.parseInt(n[1]);
                 } else if (line.startsWith("ui=")) {
                     String[] n = line.substring(3).split(",");
-                    Christmas.enabled = n[0].equals("1");
+                    Christmas.mode = Math.max(0, Math.min(6, Integer.parseInt(n[0])));
                     Sounds.enabled = n[1].equals("1");
                 } else if (line.startsWith("cos2=")) {
                     String[] n = line.substring(5).split(",");

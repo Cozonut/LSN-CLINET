@@ -18,8 +18,7 @@ public class ChainMoveScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Draw.text(context, "Click or drag to place the counter. Esc when done.", 10, 10, Theme.get(Theme.TEXT));
-        if (ChainCounter.x == 0) context.fill(width / 2, 0, width / 2 + 1, height, 0x60FFFFFF);
-        if (ChainCounter.y == 0) context.fill(0, height / 2, width, height / 2 + 1, 0x60FFFFFF);
+        Snap.lines(context, width, height);
         ChainCounter.draw(context, 12);
     }
 
@@ -27,8 +26,9 @@ public class ChainMoveScreen extends Screen {
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {}   // no blur
 
     private boolean place(Click click) {
-        ChainCounter.x = Snap.to((int) click.x() - width / 2, 0);
-        ChainCounter.y = Snap.to((int) click.y() - height / 2, 0, -16, 16);
+        // the grid is measured from the crosshair here
+        ChainCounter.x = Snap.grid((int) click.x() - width / 2, 0);
+        ChainCounter.y = Snap.grid((int) click.y() - height / 2, 0);
         return true;
     }
 

@@ -5,7 +5,7 @@ public final class Cosmetics {
     public static final String[] CAPES = {"Shields", "Heroes", "Night sky", "Sunset", "Christmas", "Sweet"};
     public static final String[] HATS = {"Halo", "Crown", "Top hat"};
     public static final String[] WINGS = {"Angel", "Demon", "Purple"};
-    public static final String[] PETS = {"Slime", "Cat", "Ghost", "Bee"};
+    public static final String[] PETS = {"Slime", "Cat", "Ghost", "Bee", "Bear", "Capybara"};
     public static final String[] EMOTES = {"Wave", "Dab", "T-pose", "Clap", "Dance"};
 
     public static int cape, hat, wings, pet, emote;

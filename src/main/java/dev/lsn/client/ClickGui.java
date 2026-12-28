@@ -5,6 +5,9 @@ import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import net.minecraft.text.Text;
 
 import java.util.*;
@@ -54,9 +57,11 @@ public class ClickGui extends Screen {
                         new Module("Shield Breaker", "Axe when blocked", () -> ShieldBreaker.enabled, () -> ShieldBreaker.enabled = !ShieldBreaker.enabled,
                                 List.of(new Slider("Swap back", () -> ShieldBreaker.swapBackTicks, v -> ShieldBreaker.swapBackTicks = v, 1, 10)), Theme.SHIELD),
                         new Module("No Friend Damage", "Spares friends", () -> Friends.noDamage, () -> Friends.noDamage = !Friends.noDamage, List.of(), Theme.NOFRIEND),
-                        new Module("Aim Optimiser", "Slower aim in water", () -> AimOptimiser.enabled, () -> AimOptimiser.enabled = !AimOptimiser.enabled,
+                        new Module("Aim Optimiser", "Tracks who you hit", () -> AimOptimiser.enabled, () -> AimOptimiser.enabled = !AimOptimiser.enabled,
                                 List.of(new Slider("Slow by", () -> AimOptimiser.slow, v -> AimOptimiser.slow = v, 5, 90, "%"),
-                                        new Slider("Within", () -> AimOptimiser.range, v -> AimOptimiser.range = v, 2, 20, "m")), Theme.AIM),
+                                        new Slider("Within", () -> AimOptimiser.range, v -> AimOptimiser.range = v, 2, 20, "m"),
+                                        new Slider("Pull back", () -> AimOptimiser.pull, v -> AimOptimiser.pull = v, 1, 20, ""),
+                                        new Slider("Water only", () -> AimOptimiser.waterOnly, v -> AimOptimiser.waterOnly = v, 0, 1, "")), Theme.AIM),
                         new Module("Chain Counter", "Counts sword hits", () -> ChainCounter.enabled, () -> ChainCounter.enabled = !ChainCounter.enabled,
                                 List.of(new Slider("Size", () -> ChainCounter.size, v -> ChainCounter.size = v, 1, 5, "")), Theme.CHAIN_HUD),
                         new Module("Auto Inv Totem", "Refills your totems", () -> totem.enabled, () -> totem.enabled = !totem.enabled,
@@ -135,12 +140,11 @@ public class ClickGui extends Screen {
 
         skyAge += Math.min(0.1f, seconds);
         Sky.behind(context, skyAge);
-        Draw.glow(context, x, y, W, H, 24, accent, 0.8f);
         Draw.bubble(context, x, y, W, H, 18, Theme.get(Theme.PANEL));
 
         // Logo and name
         Draw.round(context, x + 10, y + 10, 24, 24, 7, accent);
-        Draw.text(context, "LSN", x + 13, y + 18, text);
+        Draw.text(context, "LSN", x + 13, y + 18, Theme.get(Theme.PANEL) | 0xFF000000);
         Draw.text(context, "LSN Client", x + 40, y + 13, text);
         Draw.text(context, "Version 1.0", x + 40, y + 24, dim);
         hits.add(new Hit(x, y, SIDE, 38, button -> moving = true, null));
@@ -198,7 +202,12 @@ public class ClickGui extends Screen {
         if (page == categories.size()) {
             colours(context, cx, y + 44, cw);
         } else if (settings != null) {
-            settingsPage(context, mouseX, mouseY, cx, y + 44, cw);
+            if (categories.get(page).name().equals("Cosmetics")) {
+                settingsPage(context, mouseX, mouseY, cx, y + 44, 148);
+                preview(context, cx + 154, y + 44, cw - 154, H - 52);
+            } else {
+                settingsPage(context, mouseX, mouseY, cx, y + 44, cw);
+            }
             Draw.text(context, "Back", cx + cw - 30, y + 19, accent);
             hits.add(new Hit(cx + cw - 40, y + 10, 40, 26, button -> {
                 settings = null;
@@ -206,22 +215,23 @@ public class ClickGui extends Screen {
             }, null));
         } else {
             List<Module> modules = categories.get(page).modules();
-            int card = (cw - 8) / 2;
+            boolean cosmetics = categories.get(page).name().equals("Cosmetics");
+            int card = cosmetics ? 148 : (cw - 8) / 2;
+            int high = cosmetics ? 29 : 40, gap = cosmetics ? 32 : 46, columns = cosmetics ? 1 : 2;
             for (int i = 0; i < modules.size(); i++) {
                 Module m = modules.get(i);
-                int mx = cx + (i % 2) * (card + 8), my = y + 44 + (i / 2) * 46;
-                boolean over = inside(mouseX, mouseY, mx, my, card, 40);
+                int mx = cx + (i % columns) * (card + 8), my = y + 44 + (i / columns) * gap;
+                boolean over = inside(mouseX, mouseY, mx, my, card, high);
                 if (over) info = m.info() + "  (right click: settings)";
                 float on = ease(fade, m.name(), m.on().getAsBoolean());
                 float lift = ease(hover, m.name(), over);
-                Draw.glow(context, mx, my, card, 40, 10, accent, on * 0.7f);
                 int base = Draw.blend(Theme.get(Theme.HEADER), Theme.get(Theme.HOVER), lift);
                 // Enabled cards take a tint of the accent and an accent-coloured name
-                Draw.bubble(context, mx, my, card, 40, 10, Draw.blend(base, accent, on * 0.2f));
+                Draw.bubble(context, mx, my, card, high, 10, Draw.blend(base, accent, on * 0.2f));
                 Draw.round(context, mx + card - 14, my + 8, 6, 6, 3, Draw.blend(Theme.get(Theme.TRACK), accent, on));
-                Draw.text(context, m.name(), mx + 10, my + 9, Draw.blend(text, accent, on));
-                Draw.text(context, m.info(), mx + 10, my + 24, dim);
-                hits.add(new Hit(mx, my, card, 40, button -> {
+                Draw.text(context, m.name(), mx + 10, my + (cosmetics ? 4 : 9), Draw.blend(text, accent, on));
+                Draw.text(context, m.info(), mx + 10, my + (cosmetics ? 17 : 24), dim);
+                hits.add(new Hit(mx, my, card, high, button -> {
                     if (button == 0) m.toggle().run();
                     else if (button == 1) {
                         Sounds.click(1.4f);
@@ -231,6 +241,8 @@ public class ClickGui extends Screen {
             }
         }
         matrices.popMatrix();
+        boolean onCosmetics = page < categories.size() && categories.get(page).name().equals("Cosmetics");
+        if (onCosmetics && settings == null) preview(context, cx + 154, y + 44, cw - 154, H - 52);
         if (slide < 0.99f) {
             Draw.round(context, cx - 2, y + 40, cw + 6, H - 46, 10, Draw.alpha(Theme.get(Theme.PANEL), 1 - slide));
         }
@@ -240,6 +252,32 @@ public class ClickGui extends Screen {
         Sky.reflect(context, x, y, W, H, skyAge);
         Christmas.render(context, x, y, W, H, Math.min(0.1f, seconds));
     }
+
+    private static float spin = 25;
+
+    /** Your own player wearing everything. Drag sideways to turn a full circle. */
+    private void preview(DrawContext context, int x, int y, int w, int h) {
+        Draw.bubble(context, x, y, w, h, 12, Theme.get(Theme.HEADER));
+        if (client.player == null) return;
+        var state = client.getEntityRenderDispatcher().getAndUpdateRenderState(client.player, 1);
+        state.light = 15728880;
+        state.shadowPieces.clear();
+        state.outlineColor = 0;
+        if (state instanceof LivingEntityRenderState living) {
+            living.bodyYaw = 180 + spin;
+            living.relativeHeadYaw = 0;
+            living.pitch = 0;
+        }
+        context.addEntity(state, h * 0.34f, new Vector3f(0, state.height / 2 + 0.06f, 0),
+                new Quaternionf().rotateZ((float) Math.PI), new Quaternionf(), x, y, x + w, y + h);
+        Draw.text(context, "Drag to spin", x + w / 2 - Draw.width("Drag to spin") / 2, y + h - 14, Theme.get(Theme.DIM));
+        hits.add(new Hit(x, y, w, h, null, (mx, my) -> {
+            if (!Double.isNaN(grabbed)) spin += (float) (mx - grabbed) * 2;
+            grabbed = mx;
+        }));
+    }
+
+    private static double grabbed = Double.NaN;
 
     private float ease(Map<String, Float> map, String key, boolean target) {
         float value = map.getOrDefault(key, 0f);
@@ -313,7 +351,13 @@ public class ClickGui extends Screen {
             }, null));
         }
         spectrum(context, x + 138, y, w - 138, selected);
-        toggle(context, x + 138, y + 116, w - 138, "Christmas mode", Christmas.enabled, () -> Christmas.enabled = !Christmas.enabled);
+        Draw.bubble(context, x + 138, y + 116, w - 138, 20, 9, Theme.get(Theme.HEADER));
+        Draw.text(context, "Style: " + Christmas.MODES[Christmas.mode], x + 148, y + 122, Theme.get(Theme.TEXT));
+        hits.add(new Hit(x + 138, y + 116, w - 138, 20, button -> {
+            // left click goes forward, right click goes back
+            Christmas.mode = (Christmas.mode + (button == 1 ? 6 : 1)) % 7;
+            Sounds.click(1.5f);
+        }, null));
         toggle(context, x + 138, y + 140, w - 138, "Sounds", Sounds.enabled, () -> Sounds.enabled = !Sounds.enabled);
         Draw.bubble(context, x + 138, y + 164, w - 138, 20, 9, Theme.get(Theme.HEADER));
         Draw.text(context, "Sky effect: " + Sky.MODES[Sky.mode], x + 148, y + 170, Theme.get(Theme.TEXT));
@@ -460,6 +504,7 @@ public class ClickGui extends Screen {
     public boolean mouseReleased(Click click) {
         moving = false;
         sliding = null;
+        grabbed = Double.NaN;
         return super.mouseReleased(click);
     }
 

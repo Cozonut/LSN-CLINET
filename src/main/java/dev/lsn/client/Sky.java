@@ -1,20 +1,13 @@
 package dev.lsn.client;
 
-import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Identifier;
 
-/** A sun or moon that glides into the top right corner and lights up the menu. */
+/** A sun or moon that glides into the top right corner. Drawn in code, no picture files. */
 public final class Sky {
     public static int mode = 1;
     public static final String[] MODES = {"Off", "Day", "Sunset", "Night"};
 
     private Sky() {}
-
-    private static void image(DrawContext context, String name, int x, int y, int w, int h, int sw, int sh, int colour) {
-        context.drawTexture(RenderPipelines.GUI_TEXTURED, Identifier.of("lsnclient", "textures/sky/" + name + ".png"),
-                x, y, 0, 0, w, h, sw, sh, sw, sh, colour);
-    }
 
     private static int light() {
         return mode == 1 ? 0xFFE9A0 : mode == 2 ? 0xFF8A3D : 0xA9C4FF;
@@ -25,46 +18,60 @@ public final class Sky {
         return 1 - left * left * left;
     }
 
-    private static int orbX(DrawContext context, float in) {
-        return context.getScaledWindowWidth() - 38 + Math.round((1 - in) * 110);
+    private static void disc(DrawContext context, int x, int y, int r, int argb) {
+        Draw.round(context, x - r, y - r, r * 2, r * 2, r, argb);
     }
 
-    /** Sky tint, rays and the orb, drawn behind the menu. age is seconds since it opened. */
     public static void behind(DrawContext context, float age) {
         if (mode == 0) return;
         float in = eased(age);
-        int x = orbX(context, in), y = 34, colour = light();
+        int width = context.getScaledWindowWidth();
+        int x = width - 38 + Math.round((1 - in) * 110), y = 34, colour = light();
         int tint = mode == 1 ? 0x5AA8FF : mode == 2 ? 0xB0401C : 0x0A1440;
-        context.fillGradient(0, 0, context.getScaledWindowWidth(), context.getScaledWindowHeight(),
-                ((int) (80 * in) << 24) | tint, tint);
+        context.fillGradient(0, 0, width, context.getScaledWindowHeight(), ((int) (70 * in) << 24) | tint, tint);
+
         double t = System.currentTimeMillis() / 1000.0;
         var matrices = context.getMatrices();
-        for (int i = 0; i < 9; i++) {
+        for (int ray = 0; ray < 11; ray++) {
             matrices.pushMatrix();
             matrices.translate(x, y);
-            // fan out down and to the left, drifting slowly
-            matrices.rotate((float) (1.5 + i * 0.22 + 0.05 * Math.sin(t * 0.6 + i)));
-            int alpha = (int) (in * (34 + 18 * Math.sin(t * 1.3 + i * 2)));
-            image(context, "ray", 0, -28, 420, 56, 256, 64, (alpha << 24) | colour);
+            matrices.rotate((float) (1.45 + ray * 0.19 + 0.04 * Math.sin(t * 0.5 + ray)));
+            double shimmer = 0.7 + 0.3 * Math.sin(t * 1.4 + ray * 2.3);
+            int length = 230 + (ray * 67) % 170;
+            // Many short pieces that widen and fade make a soft beam
+            for (int s = 0; s < 40; s++) {
+                float u = s / 40f;
+                int from = 16 + (int) (u * length), to = 16 + (int) ((s + 1) / 40f * length);
+                int alpha = (int) (in * shimmer * 22 * (1 - u) * (1 - u));
+                for (int layer = 3; layer >= 1; layer--) {
+                    int half = Math.max(1, (int) ((2 + u * 16) * layer / 3));
+                    context.fill(from, -half, to, half, (alpha << 24) | colour);
+                }
+            }
             matrices.popMatrix();
         }
-        image(context, "glow", x - 70, y - 70, 140, 140, 128, 128, ((int) (150 * in) << 24) | colour);
-        int orb = mode == 3 ? 0xFFFFFFFF : mode == 2 ? 0xFFFFA64D : 0xFFFFFFFF;
-        image(context, mode == 3 ? "moon" : "sun", x - 18, y - 18, 36, 36, 128, 128, orb);
+        for (int i = 8; i >= 1; i--) disc(context, x, y, 16 + i * 5, ((int) (13 * in) << 24) | colour);
+        if (mode == 3) {
+            disc(context, x, y, 17, 0xFFDEE6F5);
+            disc(context, x - 5, y - 4, 4, 0xFFC0CAE0);
+            disc(context, x + 6, y + 5, 5, 0xFFC4CDE2);
+            disc(context, x + 5, y - 8, 2, 0xFFBEC8DE);
+            disc(context, x - 6, y + 8, 3, 0xFFC0CAE0);
+        } else {
+            disc(context, x, y, 18, mode == 2 ? 0xFFFF9A3D : 0xFFFFE889);
+            disc(context, x, y, 14, mode == 2 ? 0xFFFFC46B : 0xFFFFF6C8);
+        }
     }
 
-    /** Light falling on the menu itself, clipped to the window. */
+    /** A thin line of light on the edges of the menu that face the sky. */
     public static void reflect(DrawContext context, int x, int y, int w, int h, float age) {
         if (mode == 0) return;
-        float in = eased(age);
         int colour = light();
-        double pulse = 1 + 0.15 * Math.sin(System.currentTimeMillis() / 700.0);
-        context.enableScissor(x + 2, y + 2, x + w - 2, y + h - 2);
-        image(context, "glow", x + w - 150, y - 150, 300, 300, 128, 128, ((int) (60 * in * pulse) << 24) | colour);
-        image(context, "glow", x + w - 60, y - 40, 120, 80, 128, 128, ((int) (70 * in) << 24) | colour);
-        context.disableScissor();
-        // bright edge along the side that faces the light
-        context.fillGradient(x + w - 2, y + 20, x + w - 1, y + h / 2, ((int) (150 * in) << 24) | colour, colour);
-        context.fill(x + w / 2, y, x + w - 22, y + 1, ((int) (90 * in) << 24) | colour);
+        float in = eased(age);
+        for (int i = 0; i < 60; i++) {
+            int alpha = (int) (in * 140 * (1 - i / 60f));
+            context.fill(x + w - 20 - i * 2, y + 1, x + w - 18 - i * 2, y + 2, (alpha << 24) | colour);
+            context.fill(x + w - 2, y + 20 + i, x + w - 1, y + 21 + i, (alpha << 24) | colour);
+        }
     }
 }

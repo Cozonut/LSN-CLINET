@@ -14,6 +14,7 @@ public final class Draw {
     private Draw() {}
 
     private static Text styled(String text) {
+        if (dev.lsn.client.module.Christmas.mode == 6) return Text.literal(text);   // retro uses the game font
         // One font file per GUI scale keeps the letters sharp
         int scale = Math.max(2, Math.min(4, (int) MinecraftClient.getInstance().getWindow().getScaleFactor()));
         var font = new StyleSpriteSource.Font(Identifier.of("lsnclient", "ui" + scale));
@@ -30,6 +31,9 @@ public final class Draw {
 
     /** Rounded rectangle drawn at real screen pixels, with softened corners. */
     public static void round(DrawContext context, int x, int y, int w, int h, int radius, int colour) {
+        int style = dev.lsn.client.module.Christmas.mode;
+        if (style == 6) radius = 0;
+        else if (style == 5) radius = Math.min(radius, 4);
         float scale = (float) MinecraftClient.getInstance().getWindow().getScaleFactor();
         var matrices = context.getMatrices();
         matrices.pushMatrix();
@@ -52,12 +56,10 @@ public final class Draw {
 
     /** Glassy bubble: a thin bright rim, the fill, then a faint shine along the top. */
     public static void bubble(DrawContext context, int x, int y, int w, int h, int radius, int fill) {
-        radius = Math.min(h / 2, radius + 7);   // rounder, fatter bubbles
+        int mode = dev.lsn.client.module.Christmas.mode;
+        if (mode != 5 && mode != 6) radius = Math.min(h / 2, radius + 7);
         round(context, x, y, w, h, radius, Theme.get(Theme.RIM));
         round(context, x + 1, y + 1, w - 2, h - 2, radius - 1, fill | 0xF0000000);
-        int shine = Math.max(4, h / 3);
-        context.fillGradient(x + radius, y + 1, x + w - radius, y + 1 + shine, 0x1EFFFFFF, 0x00FFFFFF);
-        round(context, x + radius, y + 2, Math.max(2, w - radius * 2), 2, 1, 0x20FFFFFF);   // glossy highlight
     }
 
     /** Soft halo made of faint, progressively larger shapes. */

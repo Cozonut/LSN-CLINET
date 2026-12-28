@@ -63,6 +63,7 @@ public class LsnClient implements ClientModInitializer {
                     && player.getMainHandStack().isOf(net.minecraft.item.Items.MACE)) {
                 Honorable.maceHit(entity.getId(), player.fallDistance);
             }
+            if (player == MinecraftClient.getInstance().player) AimOptimiser.hit(entity);
             // Runs first: if it swaps to the axe, Reaper Macros sees you're holding one
             ShieldBreaker.onAttack(MinecraftClient.getInstance(), player, entity);
             reaper.onAttack(MinecraftClient.getInstance(), player);
@@ -105,6 +106,8 @@ public class LsnClient implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(ShieldBreaker::onTick);
         Honorable.load();
+        ClientTickEvents.END_CLIENT_TICK.register(Honorable::onTick);
+        HudElementRegistry.addLast(Identifier.of("lsnclient", "aim"), (context, counter) -> AimOptimiser.frame());
         // picks up a new honorable.wav without restarting
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (mc.world != null && mc.world.getTime() % 40 == 0) Honorable.load();
