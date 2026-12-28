@@ -33,7 +33,7 @@ public class LsnClient implements ClientModInitializer {
     private final LeverBind lever = new LeverBind();
     private final AutoInvTotem totem = new AutoInvTotem();
     private final SpearSwap spear = new SpearSwap();
-    private final boolean[] wasDown = new boolean[32];
+    private final boolean[] wasDown = new boolean[33];
 
     @Override
     public void onInitializeClient() {
@@ -58,6 +58,10 @@ public class LsnClient implements ClientModInitializer {
             if (player == MinecraftClient.getInstance().player && entity instanceof LivingEntity
                     && player.getMainHandStack().isIn(ItemTags.SWORDS)) {
                 ChainCounter.hit();   // checked before Reaper Macros swaps your slot
+            }
+            if (player == MinecraftClient.getInstance().player && entity instanceof LivingEntity
+                    && player.getMainHandStack().isOf(net.minecraft.item.Items.MACE)) {
+                Honorable.maceHit(entity.getId(), player.fallDistance);
             }
             // Runs first: if it swaps to the axe, Reaper Macros sees you're holding one
             ShieldBreaker.onAttack(MinecraftClient.getInstance(), player, entity);
@@ -89,7 +93,8 @@ public class LsnClient implements ClientModInitializer {
                 new Hud.Line(() -> "No Friend Damage", () -> Friends.noDamage),
                 new Hud.Line(() -> "Tracers", () -> Tracers.enabled),
                 new Hud.Line(() -> "Bandana", () -> Headband.enabled),
-                new Hud.Line(() -> "Shield Breaker", () -> ShieldBreaker.enabled)));
+                new Hud.Line(() -> "Shield Breaker", () -> ShieldBreaker.enabled),
+                new Hud.Line(() -> "Honorable", () -> Honorable.enabled)));
         HudElementRegistry.addLast(Identifier.of("lsnclient", "tracers"),
                 (context, counter) -> Tracers.render(context, counter.getTickProgress(true)));
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> {
@@ -99,6 +104,11 @@ public class LsnClient implements ClientModInitializer {
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(ShieldBreaker::onTick);
+        Honorable.load();
+        // picks up a new honorable.wav without restarting
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (mc.world != null && mc.world.getTime() % 40 == 0) Honorable.load();
+        });
         ClientTickEvents.END_CLIENT_TICK.register(Team::onTick);
         HudElementRegistry.addLast(Identifier.of("lsnclient", "team"), (context, counter) -> Team.render(context));
         HudElementRegistry.addLast(Identifier.of("lsnclient", "widgets"), (context, counter) -> Widgets.render(context));
@@ -157,7 +167,8 @@ public class LsnClient implements ClientModInitializer {
                 () -> Cosmetics.wingsOn = !Cosmetics.wingsOn,
                 () -> Cosmetics.petOn = !Cosmetics.petOn,
                 Cosmetics::playEmote,
-                () -> ShieldBreaker.enabled = !ShieldBreaker.enabled};
+                () -> ShieldBreaker.enabled = !ShieldBreaker.enabled,
+                () -> Honorable.enabled = !Honorable.enabled};
 
         for (int i = 0; i < toggles.length; i++) {
             int key = Theme.BINDS[i];

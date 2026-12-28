@@ -34,7 +34,7 @@ public class ClickGui extends Screen {
     private BiConsumer<Double, Double> sliding;
     private boolean moving;
     private int grabX, grabY, binding = -1;
-    private float step, open, slide = 1;
+    private float step, open, skyAge, slide = 1;
     private String shownPage = "";
     private boolean greeted;
     private long last = System.nanoTime();
@@ -73,6 +73,8 @@ public class ClickGui extends Screen {
                         new Module("Freecam", "Fly the camera", () -> Freecam.enabled, () -> Freecam.enabled = !Freecam.enabled,
                                 List.of(new Slider("Speed", () -> Freecam.speed, v -> Freecam.speed = v, 4, 40, "")), Theme.FREECAM),
                         new Module("Anti Drop", "Keeps valuables", () -> AntiDrop.enabled, () -> AntiDrop.enabled = !AntiDrop.enabled, List.of(), Theme.ANTIDROP),
+                        new Module("Honorable", "Mace tune", () -> Honorable.enabled, () -> Honorable.enabled = !Honorable.enabled,
+                                List.of(new Slider("Volume", () -> Honorable.volume, v -> Honorable.volume = v, 0, 100, "%")), Theme.HONOR),
                         new Module("LeverBind", "Levers to hotbar", () -> lever.enabled, () -> lever.enabled = !lever.enabled,
                                 List.of(new Slider("Hotbar slot", () -> Theme.leverSlot, v -> Theme.leverSlot = v, 1, 9, ""),
                                         new Slider("Delay", () -> lever.delayTicks, v -> lever.delayTicks = v, 0, 20)), Theme.LEVER))),
@@ -131,8 +133,10 @@ public class ClickGui extends Screen {
         int x = (width - W) / 2 + offsetX, y = (height - H) / 2 + offsetY + Math.round((1 - open) * 14);
         int accent = Theme.get(Theme.ACCENT), text = Theme.get(Theme.TEXT), dim = Theme.get(Theme.DIM);
 
-        Draw.glow(context, x, y, W, H, 14, accent, 0.8f);
-        Draw.bubble(context, x, y, W, H, 14, Theme.get(Theme.PANEL));
+        skyAge += Math.min(0.1f, seconds);
+        Sky.behind(context, skyAge);
+        Draw.glow(context, x, y, W, H, 24, accent, 0.8f);
+        Draw.bubble(context, x, y, W, H, 18, Theme.get(Theme.PANEL));
 
         // Logo and name
         Draw.round(context, x + 10, y + 10, 24, 24, 7, accent);
@@ -149,7 +153,7 @@ public class ClickGui extends Screen {
             float on = ease(fade, "tab" + i, page == i);
             float over = ease(hover, "tab" + i, inside(mouseX, mouseY, x + 8, ty, SIDE - 14, 17));
             if (on > 0.05f || over > 0.05f) {
-                Draw.round(context, x + 8, ty, SIDE - 14, 17, 7, Draw.alpha(
+                Draw.round(context, x + 8, ty, SIDE - 14, 17, 8, Draw.alpha(
                         Draw.blend(Theme.get(Theme.HOVER), accent, on * 0.45f), Math.max(on, over)));
             }
             icon(context, i, x + 15, ty + 5, Draw.blend(dim, accent, on));
@@ -233,6 +237,7 @@ public class ClickGui extends Screen {
         icon(context, page, cx + 10, y + 20, accent);
         Draw.text(context, title, cx + 22, y + 19, text);
         if (!info.isEmpty() && settings == null) Draw.text(context, info, cx + 32 + Draw.width(title), y + 19, dim);
+        Sky.reflect(context, x, y, W, H, skyAge);
         Christmas.render(context, x, y, W, H, Math.min(0.1f, seconds));
     }
 
@@ -310,6 +315,13 @@ public class ClickGui extends Screen {
         spectrum(context, x + 138, y, w - 138, selected);
         toggle(context, x + 138, y + 116, w - 138, "Christmas mode", Christmas.enabled, () -> Christmas.enabled = !Christmas.enabled);
         toggle(context, x + 138, y + 140, w - 138, "Sounds", Sounds.enabled, () -> Sounds.enabled = !Sounds.enabled);
+        Draw.bubble(context, x + 138, y + 164, w - 138, 20, 9, Theme.get(Theme.HEADER));
+        Draw.text(context, "Sky effect: " + Sky.MODES[Sky.mode], x + 148, y + 170, Theme.get(Theme.TEXT));
+        hits.add(new Hit(x + 138, y + 164, w - 138, 20, button -> {
+            Sky.mode = (Sky.mode + 1) % Sky.MODES.length;
+            skyAge = 0;   // replay the glide
+            Sounds.click(1.3f);
+        }, null));
         int alpha = Theme.get(selected) >>> 24;
         slider(context, x + 138, y + 80, w - 138, "Opacity", "" + alpha, alpha / 255.0, part -> {
             int v = Math.max(40, (int) Math.round(part * 255));

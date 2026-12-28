@@ -52,10 +52,12 @@ public final class Draw {
 
     /** Glassy bubble: a thin bright rim, the fill, then a faint shine along the top. */
     public static void bubble(DrawContext context, int x, int y, int w, int h, int radius, int fill) {
+        radius = Math.min(h / 2, radius + 7);   // rounder, fatter bubbles
         round(context, x, y, w, h, radius, Theme.get(Theme.RIM));
         round(context, x + 1, y + 1, w - 2, h - 2, radius - 1, fill | 0xF0000000);
         int shine = Math.max(4, h / 3);
-        context.fillGradient(x + radius, y + 1, x + w - radius, y + 1 + shine, 0x14FFFFFF, 0x00FFFFFF);
+        context.fillGradient(x + radius, y + 1, x + w - radius, y + 1 + shine, 0x1EFFFFFF, 0x00FFFFFF);
+        round(context, x + radius, y + 2, Math.max(2, w - radius * 2), 2, 1, 0x20FFFFFF);   // glossy highlight
     }
 
     /** Soft halo made of faint, progressively larger shapes. */

@@ -22,8 +22,8 @@ public final class Theme {
     public static boolean hud = true;   // on-screen module list
 
     // Keybinds, -1 = none. Defaults: 5 and Left Ctrl
-    public static final int REAPER = 0, SPEAR = 1, CART = 2, PEARL = 3, HUD = 4, TURTLE_ESP = 5, LEVER = 6, TOTEM = 7, TRAP_ESP = 8, NAMETAGS = 9, CHAIN_HUD = 10, NAME_PROTECT = 11, CAPE = 12, CANNON = 13, SHARD_INFO = 14, SCORE = 15, FREECAM = 16, ANTIDROP = 17, AIM = 18, FPS = 19, SPOTIFY = 20, DIRECTION = 21, PING = 22, TRACKER = 23, NOFRIEND = 24, TRACERS = 25, HEADBAND = 26, HAT = 27, WINGS = 28, PET = 29, EMOTE = 30, SHIELD = 31;
-    public static final int[] BINDS = {53, 341, -1, -1, -1, -1, 92, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -102, -1, -1, -1, -1, -1, -1, -1, 89, -1};
+    public static final int REAPER = 0, SPEAR = 1, CART = 2, PEARL = 3, HUD = 4, TURTLE_ESP = 5, LEVER = 6, TOTEM = 7, TRAP_ESP = 8, NAMETAGS = 9, CHAIN_HUD = 10, NAME_PROTECT = 11, CAPE = 12, CANNON = 13, SHARD_INFO = 14, SCORE = 15, FREECAM = 16, ANTIDROP = 17, AIM = 18, FPS = 19, SPOTIFY = 20, DIRECTION = 21, PING = 22, TRACKER = 23, NOFRIEND = 24, TRACERS = 25, HEADBAND = 26, HAT = 27, WINGS = 28, PET = 29, EMOTE = 30, SHIELD = 31, HONOR = 32;
+    public static final int[] BINDS = {53, 341, -1, -1, -1, -1, 92, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -102, -1, -1, -1, -1, -1, -1, -1, 89, -1, -1};
 
     // Negative codes of -100 and below are mouse buttons
     public static boolean down(int code) {
@@ -78,6 +78,7 @@ public final class Theme {
                 .append(Cosmetics.pet).append(',').append(Cosmetics.petOn ? 1 : 0).append(',')
                 .append(Cosmetics.emote).append(',').append(Cosmetics.emoteOn ? 1 : 0);
         out.append("\nui=").append(Christmas.enabled ? 1 : 0).append(',').append(Sounds.enabled ? 1 : 0);
+        out.append("\nsky=").append(Sky.mode).append(',').append(Honorable.volume);
         try {
             Files.writeString(file(), out.toString());
         } catch (Exception e) {
@@ -91,7 +92,11 @@ public final class Theme {
             int colour = 0, friend = 0;
             for (String raw : Files.readAllLines(file())) {
                 String line = raw.trim();
-                if (line.startsWith("ui=")) {
+                if (line.startsWith("sky=")) {
+                    String[] n = line.substring(4).split(",");
+                    Sky.mode = Math.max(0, Math.min(3, Integer.parseInt(n[0])));
+                    Honorable.volume = Integer.parseInt(n[1]);
+                } else if (line.startsWith("ui=")) {
                     String[] n = line.substring(3).split(",");
                     Christmas.enabled = n[0].equals("1");
                     Sounds.enabled = n[1].equals("1");

@@ -17,7 +17,12 @@ public class NetworkMixin {
     @Inject(method = "onEntityStatus", at = @At("TAIL"))
     private void lsn$totemPops(EntityStatusS2CPacket packet, CallbackInfo ci) {
         var world = MinecraftClient.getInstance().world;
-        if (world == null || !(packet.getEntity(world) instanceof PlayerEntity player)) return;
+        if (world == null) return;
+        var entity = packet.getEntity(world);
+        if (entity != null && (packet.getStatus() == 35 || packet.getStatus() == 3)) {
+            dev.lsn.client.module.Honorable.popOrDeath(entity.getId());
+        }
+        if (!(entity instanceof PlayerEntity player)) return;
         if (packet.getStatus() == 35) Nametags.pops.merge(player.getUuid(), 1, Integer::sum);   // totem used
         if (packet.getStatus() == 3) Nametags.pops.remove(player.getUuid());                    // death
     }
