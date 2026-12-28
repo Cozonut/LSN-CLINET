@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "lsnclient",
+  "version": "1.0.0",
+  "name": "LSN CLIENT",
+  "environment": "client",
+  "mixins": ["lsnclient.mixins.json"],
+  "entrypoints": { "client": ["dev.lsn.client.LsnClient"] },
+  "depends": { "minecraft": "1.21.11", "fabricloader": ">=0.18.1", "fabric-api": "*", "java": ">=21" }
+}
